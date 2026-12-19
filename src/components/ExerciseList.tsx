@@ -17,11 +17,13 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
 }) {
   const [q, setQ] = useState('');
   const [k, setK] = useState<Kategorie | 'alle'>('alle');
-  const [maxI, setMaxI] = useState<Intensitaet>(5);
+  /** Gewählte Intensitäten; leer = alle */
+  const [stufen, setStufen] = useState<Intensitaet[]>([]);
+  const toggle = (i: Intensitaet) => setStufen((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
   const words = norm(q).split(/\s+/).filter(Boolean);
   const list = exercises
     .filter((e) => k === 'alle' || e.kategorie === k)
-    .filter((e) => (e.intensitaet ?? 3) <= maxI)
+    .filter((e) => stufen.length === 0 || stufen.includes(e.intensitaet ?? 3))
     .filter((e) => words.every((w) => norm(`${e.name} ${e.beschreibung}`).includes(w)))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
@@ -39,10 +41,10 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
         ))}
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <span className="small muted" style={{ marginRight: 2 }}>Intensität bis</span>
+        <span className="small muted" style={{ marginRight: 2 }}>Intensität:</span>
         {([1, 2, 3, 4, 5] as Intensitaet[]).map((i) => (
-          <button key={i} className="chip" style={{ minHeight: 36, minWidth: 40, padding: '0 10px', fontSize: 13 }} aria-pressed={maxI === i}
-            aria-label={`Intensität bis ${i}`} onClick={() => setMaxI(i)}>{i}</button>
+          <button key={i} className="chip" style={{ minHeight: 36, minWidth: 40, padding: '0 10px', fontSize: 13 }} aria-pressed={stufen.includes(i)}
+            aria-label={`Intensität ${i}`} onClick={() => toggle(i)}>{i}</button>
         ))}
       </div>
       <span className="small muted">{list.length} {list.length === 1 ? 'Übung' : 'Übungen'}</span>
