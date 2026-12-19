@@ -19,6 +19,8 @@ export interface AppApi {
   pop: () => void;
   celebrate: (items: Celebration[]) => void;
   toast: (msg: string) => void;
+  /** Eigene Reaktion auf die Zurück-Taste (Android). true = erledigt. */
+  setBackHandler: (fn: (() => boolean) | null) => void;
 }
 
 export const AppContext = createContext<AppApi | null>(null);

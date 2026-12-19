@@ -80,6 +80,14 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
     };
   }, []);
 
+  useEffect(() => {
+    app.setBackHandler(() => {
+      setConfirmExit((open) => !open);
+      return true;
+    });
+    return () => app.setBackHandler(null);
+  }, [app]);
+
   const update = (fn: (d: Draft) => Draft) => setDraft((d) => fn(structuredClone(d)));
   const item = unit.items[draft.current];
   const ex = item ? exById(item.exerciseId) : undefined;

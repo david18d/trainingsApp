@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext, type AppApi, type Route, type Tab } from './app-context';
 import { Icon } from './components/Icon';
 import { CelebrationModal } from './components/ui';
@@ -47,6 +47,33 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
+  // Zurück-Taste (Android): innerhalb der App zurückgehen statt sie zu schließen
+  const live = useRef({ tab, stackLen: stack.length, queueLen: queue.length });
+  live.current = { tab, stackLen: stack.length, queueLen: queue.length };
+  const backHandler = useRef<(() => boolean) | null>(null);
+  const lastRootBack = useRef(0);
+  useEffect(() => {
+    history.replaceState({ backup: 'root' }, '');
+    history.pushState({ backup: 'guard' }, '');
+    const onPop = () => {
+      const { tab: t, stackLen, queueLen } = live.current;
+      let handled = true;
+      if (queueLen > 0) setQueue((q) => q.slice(1));
+      else if (backHandler.current?.()) { /* vom Bildschirm erledigt */ }
+      else if (stackLen > 0) setStack((s) => s.slice(0, -1));
+      else if (t !== 'start') { setTabState('start'); window.scrollTo(0, 0); }
+      else if (Date.now() - lastRootBack.current < 2500) handled = false;
+      else {
+        lastRootBack.current = Date.now();
+        setToastMsg('Zum Schließen nochmal zurück');
+      }
+      if (handled) history.pushState({ backup: 'guard' }, '');
+      else history.back();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
     setStack([]);
@@ -62,7 +89,8 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     },
     pop: () => setStack((s) => s.slice(0, -1)),
     celebrate: (items) => items.length && setQueue((q) => [...q, ...items]),
-    toast: (m) => setToastMsg(m)
+    toast: (m) => setToastMsg(m),
+    setBackHandler: (fn) => { backHandler.current = fn; }
   }), [tab, setTab]);
 
   const top = stack[stack.length - 1];
