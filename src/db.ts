@@ -60,8 +60,14 @@ export async function ensureSeed(): Promise<void> {
       if (!existing) {
         await db.exercises.put({ ...e, vordefiniert: true, pausiert: false });
       } else if (existing.vordefiniert) {
-        // Texte aus seed.ts übernehmen, Pausen-Status behalten
-        await db.exercises.update(e.id, { name: e.name, beschreibung: e.beschreibung, kategorie: e.kategorie, messart: e.messart });
+        // Texte aus seed.ts übernehmen; Pausen-Status und eigene Parameter-Auswahl behalten
+        await db.exercises.update(e.id, {
+          name: e.name,
+          beschreibung: e.beschreibung,
+          kategorie: e.kategorie,
+          messart: e.messart,
+          parameter: existing.parameter ?? e.parameter
+        });
       }
     }
     for (const u of SEED_UNITS) {

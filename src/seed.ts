@@ -3,6 +3,7 @@
 // Die IDs nicht ändern, sonst gehen Verknüpfungen zum Verlauf verloren.
 
 import type { Exercise, Unit } from './types';
+import { katalog } from './logic/params';
 
 type SeedExercise = Omit<Exercise, 'vordefiniert' | 'pausiert' | 'pausiertGrund'>;
 
@@ -49,21 +50,24 @@ export const SEED_EXERCISES: SeedExercise[] = [
     name: 'Rudern mit Band',
     kategorie: 'kletterkraft',
     messart: 'wdh',
-    beschreibung: 'Band auf Brusthöhe befestigen. Ellbogen nah am Körper nach hinten ziehen, Schulterblätter zusammen. Aufrecht stehen.'
+    beschreibung: 'Band auf Brusthöhe befestigen. Ellbogen nah am Körper nach hinten ziehen, Schulterblätter zusammen. Aufrecht stehen.',
+    parameter: [katalog('band')]
   },
   {
     id: 'negativ_klimmzug',
     name: 'Negativ-Klimmzug',
     kategorie: 'kletterkraft',
     messart: 'wdh',
-    beschreibung: 'Mit Hilfe (Hocker) in die obere Position, dann so langsam wie möglich ablassen (3–5 Sekunden). Rumpf fest.'
+    beschreibung: 'Mit Hilfe (Hocker) in die obere Position, dann so langsam wie möglich ablassen (3–5 Sekunden). Rumpf fest.',
+    parameter: [katalog('gewicht')]
   },
   {
     id: 'haengen_griffbrett',
-    name: 'Hängen am Griffbrett',
+    name: 'Hängen am Hangboard',
     kategorie: 'kletterkraft',
     messart: 'zeit',
-    beschreibung: 'An großen Griffen hängen, Schultern aktiv (nicht durchhängen). Füße zur Entlastung gern auf einem Hocker.'
+    beschreibung: 'An großen Leisten des Hangboards hängen, Schultern aktiv (nicht durchhängen). Füße zur Entlastung gern auf einem Hocker.',
+    parameter: [katalog('leiste'), katalog('griff'), katalog('entlastung')]
   },
   {
     id: 'schulterblatt_klimmzug',
@@ -78,14 +82,16 @@ export const SEED_EXERCISES: SeedExercise[] = [
     name: 'Liegestütz (ggf. erhöht)',
     kategorie: 'ausgleich',
     messart: 'wdh',
-    beschreibung: 'Hände auf Tisch, Bank oder Boden. Körper in einer Linie, Brust zur Unterlage. Je höher die Hände, desto leichter.'
+    beschreibung: 'Hände auf Tisch, Bank oder Boden. Körper in einer Linie, Brust zur Unterlage. Je höher die Hände, desto leichter.',
+    parameter: [katalog('hoehe')]
   },
   {
     id: 'aussenrotation_band',
     name: 'Außenrotation mit Band',
     kategorie: 'ausgleich',
     messart: 'wdh',
-    beschreibung: 'Ellbogen 90° gebeugt am Körper, Unterarm mit dem Band langsam nach außen drehen. Schulter bleibt unten.'
+    beschreibung: 'Ellbogen 90° gebeugt am Körper, Unterarm mit dem Band langsam nach außen drehen. Schulter bleibt unten.',
+    parameter: [katalog('band')]
   }
 ];
 

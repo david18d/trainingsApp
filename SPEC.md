@@ -102,7 +102,7 @@ Das Freischalten wird mit einer kleinen Animation gefeiert. Achievements werden 
 ## Vordefinierte Inhalte (Platzhalter – vom Entwickler mit Physio abstimmen)
 Die Seed-Daten liegen in einer eigenen Datei `src/seed.ts`, damit sie leicht anzupassen sind.
 - Übungen Rücken & Rumpf: Bird Dog, Glute Bridge, Dead Bug, Side Plank, McGill Curl-up
-- Übungen Kletterkraft: Rudern mit Band, Negativ-Klimmzug, Hängen am Griffbrett, Schulterblatt-Klimmzug
+- Übungen Kletterkraft: Rudern mit Band, Negativ-Klimmzug, Hängen am Hangboard, Schulterblatt-Klimmzug
 - Übungen Ausgleich: Liegestütz (ggf. erhöht), Außenrotation mit Band
 - Einheit A „Rücken & Rumpf“, Einheit B „Kletterkraft + Rumpf“
 

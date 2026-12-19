@@ -1,9 +1,10 @@
-import type { SchmerzVeraenderung } from '../types';
+import type { ParamWert, SchmerzVeraenderung } from '../types';
 
 export interface DraftSet {
   wdh?: number;
   sekunden?: number;
   gewicht?: number;
+  werte?: Record<string, ParamWert>;
   done: boolean;
 }
 
@@ -12,6 +13,8 @@ export interface DraftEntry {
   feedback?: SchmerzVeraenderung;
   schmerzWert?: number;
   skipped?: boolean;
+  /** Werte, die einmal pro Übung gelten */
+  werte?: Record<string, ParamWert>;
 }
 
 export interface Draft {

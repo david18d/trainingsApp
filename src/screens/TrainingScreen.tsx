@@ -3,22 +3,35 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId } from '../db';
 import { Icon } from '../components/Icon';
-import { PainSlider, Ring } from '../components/ui';
-import { KATEGORIE_NAME, type Exercise, type Session, type Unit, type UnitItem } from '../types';
+import { NumField, PainSlider, Ring } from '../components/ui';
+import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
+import { KATEGORIE_NAME, type Exercise, type ParamDef, type ParamWert, type Session, type SessionEintrag, type Unit, type UnitItem } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
 import { clearDraft, loadDraft, saveDraft, type Draft, type DraftSet } from './training-draft';
 
-function initialSets(item: UnitItem, ex: Exercise, sessions: Session[]): DraftSet[] {
-  const last = [...sessions]
+function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | undefined {
+  return [...sessions]
     .sort((a, b) => b.datum.localeCompare(a.datum))
-    .map((s) => s.eintraege.find((e) => e.exerciseId === item.exerciseId))
+    .map((s) => s.eintraege.find((e) => e.exerciseId === exerciseId))
     .find((e) => e && e.saetze.length > 0);
+}
+
+/** Sätze vorausfüllen: letzter Wert, sonst Ziel der Einheit. */
+function initialSets(item: UnitItem, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
+  const ziel: Record<string, number | undefined> = {
+    wdh: item.zielWdh ?? (ex.messart !== 'zeit' ? 10 : undefined),
+    sekunden: item.zielSekunden ?? (ex.messart === 'zeit' ? 20 : undefined),
+    gewicht: item.zielGewicht ?? (ex.messart === 'gewicht_wdh' ? 5 : undefined)
+  };
   return Array.from({ length: item.saetze }, (_, i) => {
     const prev = last ? last.saetze[Math.min(i, last.saetze.length - 1)] : undefined;
-    if (ex.messart === 'zeit') return { sekunden: prev?.sekunden ?? item.zielSekunden ?? 20, done: false };
-    if (ex.messart === 'wdh') return { wdh: prev?.wdh ?? item.zielWdh ?? 10, done: false };
-    return { wdh: prev?.wdh ?? item.zielWdh ?? 10, gewicht: prev?.gewicht ?? item.zielGewicht ?? 5, done: false };
+    let set: DraftSet = { done: false };
+    for (const p of setParams(ex)) {
+      const v = (prev && getSetValue(prev, p.id)) ?? ziel[p.id];
+      if (v !== undefined) set = withSetValue(set, p.id, v);
+    }
+    return set;
   });
 }
 
@@ -58,7 +71,9 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
     const entries: Draft['entries'] = {};
     unit.items.forEach((item, i) => {
       const ex = exById(item.exerciseId);
-      if (ex) entries[i] = { sets: initialSets(item, ex, sessions) };
+      if (!ex) return;
+      const last = lastEntry(item.exerciseId, sessions);
+      entries[i] = { sets: initialSets(item, ex, last), werte: { ...(last?.werte ?? {}) } };
     });
     return { unitId: unit.id, startedAt: Date.now(), current: activeIdx[0] ?? 0, phase: activeIdx.length ? 'sets' : 'summary', entries };
   });
@@ -118,9 +133,10 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
       if (!e || e.skipped || done.length === 0) continue;
       eintraege.push({
         exerciseId: unit.items[i].exerciseId,
-        saetze: done.map(({ wdh, sekunden, gewicht }) => ({ wdh, sekunden, gewicht })),
+        saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
-        schmerzWert: e.schmerzWert
+        schmerzWert: e.schmerzWert,
+        ...(e.werte && Object.keys(e.werte).length ? { werte: e.werte } : {})
       });
     }
     clearDraft();
@@ -181,6 +197,20 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
 
       {draft.phase === 'sets' && (
         <>
+          {exerciseParams(ex).length > 0 && (
+            <section className="card stack" style={{ gap: 10, padding: '14px 16px' }}>
+              {exerciseParams(ex).map((p) => (
+                <ParamInput key={p.id} p={p} value={entry.werte?.[p.id]} onChange={(v) => update((d) => {
+                  const werte = { ...(d.entries[d.current].werte ?? {}) };
+                  if (v === undefined || v === '') delete werte[p.id];
+                  else werte[p.id] = v;
+                  d.entries[d.current].werte = werte;
+                  return d;
+                })} />
+              ))}
+            </section>
+          )}
+
           {ex.messart === 'zeit' && currentSet >= 0 && (
             <HoldTimer
               key={`${draft.current}-${currentSet}`}
@@ -201,7 +231,18 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
                 ex={ex}
                 current={si === currentSet}
                 onChange={(next) => update((d) => {
-                  d.entries[d.current].sets[si] = next;
+                  const sets = d.entries[d.current].sets;
+                  // Geänderte Werte in die folgenden, noch offenen Sätze übernehmen
+                  for (const p of setParams(ex)) {
+                    const alt = getSetValue(sets[si], p.id);
+                    const neu = getSetValue(next, p.id);
+                    if (alt === neu) continue;
+                    for (let k = si + 1; k < sets.length; k++) {
+                      const v = getSetValue(sets[k], p.id);
+                      if (!sets[k].done && (v === undefined || v === alt)) sets[k] = withSetValue(sets[k], p.id, neu);
+                    }
+                  }
+                  sets[si] = next;
                   return d;
                 })}
               />
@@ -291,29 +332,49 @@ function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exer
   );
 }
 
-function SetRow({ n, set, ex, current, onChange }: { n: number; set: DraftSet; ex: Exercise; current: boolean; onChange: (s: DraftSet) => void }) {
-  const num = (v: number | undefined, key: 'wdh' | 'sekunden' | 'gewicht', label: string, step = 1) => (
-    <input
-      className="num-input"
-      aria-label={`Satz ${n} ${label}`}
-      inputMode={key === 'gewicht' ? 'decimal' : 'numeric'}
-      value={v ?? ''}
-      onChange={(e) => {
-        const raw = e.target.value.replace(',', '.');
-        const parsed = raw === '' ? undefined : Math.max(0, Math.round(parseFloat(raw) / step) * step);
-        onChange({ ...set, [key]: Number.isFinite(parsed) ? parsed : undefined });
-      }}
-    />
+/** Eingabe für einen Parameter, der einmal pro Übung gilt. */
+function ParamInput({ p, value, onChange }: { p: ParamDef; value: ParamWert | undefined; onChange: (v: ParamWert | undefined) => void }) {
+  return (
+    <div className="spread">
+      <span className="label">{p.name}</span>
+      <span className="row" style={{ gap: 6 }}>
+        {p.typ === 'zahl' ? (
+          <NumField label={p.name} value={typeof value === 'number' ? value : undefined} step={p.schritt ?? 1} onChange={onChange} style={{ width: 76 }} />
+        ) : (
+          <input className="num-input" style={{ width: 150, textAlign: 'left', padding: '0 10px' }} aria-label={p.name} value={typeof value === 'string' ? value : ''}
+            placeholder="z. B. …" onChange={(e) => onChange(e.target.value)} />
+        )}
+        {p.einheit && <span className="small muted" style={{ minWidth: 28 }}>{p.einheit}</span>}
+      </span>
+    </div>
   );
+}
+
+function SetRow({ n, set, ex, current, onChange }: { n: number; set: DraftSet; ex: Exercise; current: boolean; onChange: (s: DraftSet) => void }) {
+  const params = setParams(ex);
   return (
     <div className={`set-row${set.done ? ' done' : ''}${current ? ' current' : ''}`}>
       <button className="set-check" aria-pressed={set.done} aria-label={`Satz ${n} ${set.done ? 'erledigt' : 'abhaken'}`} onClick={() => onChange({ ...set, done: !set.done })}>
         {set.done ? <Icon name="check" size={22} stroke={3} /> : <span style={{ fontWeight: 700 }}>{n}</span>}
       </button>
-      <span style={{ flex: 1, fontWeight: 600 }}>Satz {n}</span>
-      {ex.messart === 'wdh' && <>{num(set.wdh, 'wdh', 'Wiederholungen')}<span className="small muted">Wdh.</span></>}
-      {ex.messart === 'zeit' && <>{num(set.sekunden, 'sekunden', 'Sekunden')}<span className="small muted">Sek.</span></>}
-      {ex.messart === 'gewicht_wdh' && <>{num(set.gewicht, 'gewicht', 'Kilogramm', 0.5)}<span className="small muted">kg</span>{num(set.wdh, 'wdh', 'Wiederholungen')}<span className="small muted">×</span></>}
+      {params.length <= 1 && <span style={{ flex: 1, fontWeight: 600 }}>Satz {n}</span>}
+      <div className="row" style={{ gap: 8, flex: params.length > 1 ? 1 : undefined, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        {params.map((p) => {
+          const v = getSetValue(set, p.id);
+          return (
+            <label key={p.id} className="row" style={{ gap: 4 }}>
+              {p.typ === 'zahl' ? (
+                <NumField label={`Satz ${n} ${p.name}`} value={typeof v === 'number' ? v : undefined} step={p.schritt ?? 1}
+                  onChange={(nv) => onChange(withSetValue(set, p.id, nv))} />
+              ) : (
+                <input className="num-input" style={{ width: 90 }} aria-label={`Satz ${n} ${p.name}`} value={typeof v === 'string' ? v : ''}
+                  onChange={(e) => onChange(withSetValue(set, p.id, e.target.value))} />
+              )}
+              <span className="small muted">{p.einheit || p.name}</span>
+            </label>
+          );
+        })}
+      </div>
     </div>
   );
 }

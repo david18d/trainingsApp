@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { Celebration } from '../logic/engine';
 
@@ -36,15 +36,43 @@ export function Ring({ value, max, size = 92, stroke = 11, children, label }: { 
   );
 }
 
+/** Zahlenfeld, in das man auch Kommazahlen tippen kann (behält den Text, bis er gültig ist). */
+export function NumField({ value, onChange, label, step = 1, min = 0, max = 9999, className = 'num-input', style }: {
+  value: number | undefined; onChange: (v: number | undefined) => void; label: string;
+  step?: number; min?: number; max?: number; className?: string; style?: CSSProperties;
+}) {
+  const fmt = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '' : String(v).replace('.', ','));
+  const [text, setText] = useState(fmt(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setText(fmt(value));
+  }, [value, focused]);
+  return (
+    <input
+      className={className}
+      style={style}
+      aria-label={label}
+      inputMode={step % 1 === 0 ? 'numeric' : 'decimal'}
+      value={text}
+      onFocus={() => setFocused(true)}
+      onBlur={() => { setFocused(false); setText(fmt(value)); }}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^0-9.,]/g, '');
+        setText(raw);
+        if (raw === '') return onChange(undefined);
+        const v = parseFloat(raw.replace(',', '.'));
+        if (Number.isFinite(v)) onChange(Math.max(min, Math.min(max, v)));
+      }}
+    />
+  );
+}
+
 export function Stepper({ value, onChange, min = 0, max = 999, step = 1, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; label: string }) {
   const clamp = (v: number) => Math.max(min, Math.min(max, Math.round(v / step) * step));
   return (
     <div className="stepper">
       <button type="button" aria-label={`${label} verringern`} onClick={() => onChange(clamp(value - step))}>−</button>
-      <input aria-label={label} inputMode="decimal" value={Number.isFinite(value) ? value : ''} onChange={(e) => {
-        const v = parseFloat(e.target.value.replace(',', '.'));
-        onChange(Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : min);
-      }} />
+      <NumField className="" label={label} value={value} step={step} min={min} max={max} onChange={(v) => onChange(v ?? min)} />
       <button type="button" aria-label={`${label} erhöhen`} onClick={() => onChange(clamp(value + step))}>+</button>
     </div>
   );

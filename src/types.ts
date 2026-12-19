@@ -4,6 +4,21 @@ export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
 export type WochenStatusArt = 'erreicht' | 'schmerzwoche' | 'joker' | 'verpasst';
 
+export type ParamTyp = 'zahl' | 'text';
+
+/** Ein Wert, der bei einer Übung erfasst wird (z. B. Leistentiefe in mm). */
+export interface ParamDef {
+  id: string;
+  name: string;
+  einheit: string;
+  typ: ParamTyp;
+  /** true: pro Satz eintragen, false: einmal pro Übung */
+  proSatz: boolean;
+  schritt?: number;
+}
+
+export type ParamWert = number | string;
+
 export interface Exercise {
   id: string;
   name: string;
@@ -13,6 +28,8 @@ export interface Exercise {
   vordefiniert: boolean;
   pausiert: boolean;
   pausiertGrund?: string;
+  /** Erfasste Parameter; fehlt er, gelten die Standardwerte der Messart */
+  parameter?: ParamDef[];
 }
 
 export interface UnitItem {
@@ -37,6 +54,8 @@ export interface SatzWert {
   wdh?: number;
   sekunden?: number;
   gewicht?: number;
+  /** Weitere Parameter pro Satz */
+  werte?: Record<string, ParamWert>;
 }
 
 export interface SessionEintrag {
@@ -44,6 +63,8 @@ export interface SessionEintrag {
   saetze: SatzWert[];
   schmerzVeraenderung: SchmerzVeraenderung;
   schmerzWert?: number;
+  /** Parameter, die einmal pro Übung gelten (z. B. Leistentiefe) */
+  werte?: Record<string, ParamWert>;
 }
 
 export interface Session {

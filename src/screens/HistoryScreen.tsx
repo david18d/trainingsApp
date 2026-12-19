@@ -5,7 +5,8 @@ import { Icon } from '../components/Icon';
 import { LineChart, painColors } from '../components/ui';
 import type { WochenStatusArt } from '../types';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
-import { entryScore, sessionDay } from '../logic/rules';
+import { sessionDay } from '../logic/rules';
+import { paramScore, paramsOf } from '../logic/params';
 
 const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string; bg: string; fg: string }> = {
   erreicht: { label: 'Ziel erreicht', icon: 'check', bg: '#E2550B', fg: '#FFFFFF' },
@@ -18,6 +19,7 @@ const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string;
 export function HistoryScreen() {
   const [range, setRange] = useState<30 | 90>(30);
   const [exId, setExId] = useState<string>('');
+  const [paramId, setParamId] = useState<string>('');
   const data = useLiveQuery(async () => {
     const [sessions, painLogs, weeks, units, exercises] = await Promise.all([
       db.sessions.orderBy('datum').toArray(),
@@ -37,16 +39,16 @@ export function HistoryScreen() {
 
   const trained = exercises.filter((e) => sessions.some((s) => s.eintraege.some((x) => x.exerciseId === e.id)));
   const selected = trained.find((e) => e.id === exId) ?? trained[0];
-  const exPoints = selected
+  const numParams = selected ? paramsOf(selected).filter((p) => p.typ === 'zahl') : [];
+  const param = numParams.find((p) => p.id === paramId) ?? numParams[0];
+  const exPoints = selected && param
     ? sessions.flatMap((s) => {
         const entry = s.eintraege.find((x) => x.exerciseId === selected.id);
-        if (!entry) return [];
-        const score = entryScore(entry, selected.messart);
-        const value = selected.messart === 'gewicht_wdh' ? Math.floor(score / 1000) : score;
-        return [{ label: formatShort(sessionDay(s)), value }];
+        const value = entry ? paramScore(entry, param) : undefined;
+        return value === undefined ? [] : [{ label: formatShort(sessionDay(s)), value }];
       })
     : [];
-  const exUnit = selected?.messart === 'zeit' ? 'Sekunden (längster Satz)' : selected?.messart === 'wdh' ? 'Wiederholungen (bester Satz)' : 'kg (schwerster Satz)';
+  const exUnit = param ? `${param.name}${param.einheit ? ` in ${param.einheit}` : ''}${param.proSatz ? ' (bester Satz)' : ''}` : '';
 
   // Wochenliste: laufende Woche + bewertete Wochen, neueste zuerst
   const current = weekStart(today);
@@ -74,9 +76,16 @@ export function HistoryScreen() {
           <p className="muted">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>
         ) : (
           <>
-            <select className="input" aria-label="Übung auswählen" value={selected?.id} onChange={(e) => setExId(e.target.value)}>
+            <select className="input" aria-label="Übung auswählen" value={selected?.id} onChange={(e) => { setExId(e.target.value); setParamId(''); }}>
               {trained.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
+            {numParams.length > 1 && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {numParams.map((p) => (
+                  <button key={p.id} className="chip" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={p.id === param?.id} onClick={() => setParamId(p.id)}>{p.name}</button>
+                ))}
+              </div>
+            )}
             <p className="small muted">{exUnit}</p>
             <LineChart points={exPoints} emptyText="Noch keine Werte." />
           </>
