@@ -11,7 +11,9 @@ const settings: Settings = {
   schwelleRuhetag: 6,
   backupErinnerungTage: 28,
   jokerProMonat: 1,
-  startDatum: '2026-01-05'
+  startDatum: '2026-01-05',
+  aktuellePhase: 1,
+  physioSchritteZeigen: false
 };
 
 let n = 0;

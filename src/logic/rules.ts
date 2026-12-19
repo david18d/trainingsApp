@@ -1,5 +1,5 @@
 // Reine Regel-Logik ohne Datenbank – gut testbar.
-import type { Exercise, Messart, PainLog, Session, SessionEintrag, Settings, Unit, WeekStatus } from '../types';
+import type { Exercise, Messart, PainLog, Phase, Session, SessionEintrag, Settings, Unit, WeekStatus } from '../types';
 import { addDays, dayKey, monthKey, weekStart } from './dates';
 
 export function sessionDay(s: Session): string {
@@ -94,8 +94,8 @@ export function jokerAvailable(statuses: WeekStatus[], settings: Settings, today
 }
 
 /** Feste Rotation A → B → A …; startet nach der zuletzt trainierten Rotations-Einheit. */
-export function nextUnit(units: Unit[], sessions: Session[]): Unit | undefined {
-  const rotation = units.filter((u) => u.inRotation).sort((a, b) => a.reihenfolge - b.reihenfolge);
+export function nextUnit(units: Unit[], sessions: Session[], phase: Phase = 1): Unit | undefined {
+  const rotation = units.filter((u) => u.inRotation && (u.abPhase ?? 1) <= phase).sort((a, b) => a.reihenfolge - b.reihenfolge);
   if (rotation.length === 0) return undefined;
   const last = [...sessions]
     .sort((a, b) => b.datum.localeCompare(a.datum))
@@ -132,6 +132,7 @@ export function pauseReason(exerciseId: string, sessions: Session[], settings: S
 
 /** Vergleichswert für Bestleistungen (höher = besser). */
 export function entryScore(entry: SessionEintrag, messart: Messart): number {
+  if (messart === 'routen') return entry.saetze.length;
   let best = 0;
   for (const s of entry.saetze) {
     let v = 0;
@@ -146,6 +147,7 @@ export function entryScore(entry: SessionEintrag, messart: Messart): number {
 export function formatScore(score: number, messart: Messart): string {
   if (messart === 'zeit') return `${score} s`;
   if (messart === 'wdh') return `${score} Wdh.`;
+  if (messart === 'routen') return `${score} ${score === 1 ? 'Route' : 'Routen'}`;
   const kg = Math.floor(score / 1000);
   const wdh = score % 1000;
   return `${kg} kg × ${wdh}`;

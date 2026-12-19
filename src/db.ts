@@ -37,8 +37,15 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDatum'> = {
   anzahlSchlimmerBisPause: 2,
   schwelleRuhetag: 6,
   backupErinnerungTage: 28,
-  jokerProMonat: 1
+  jokerProMonat: 1,
+  aktuellePhase: 1,
+  physioSchritteZeigen: false
 };
+
+/** Ergänzt Felder, die neuere Versionen eingeführt haben. */
+export function withDefaults(s: Settings | undefined): Settings {
+  return { ...DEFAULT_SETTINGS, startDatum: dayKey(), ...(s ?? {}) } as Settings;
+}
 
 export const ALL_TABLES = ['exercises', 'units', 'sessions', 'painLogs', 'achievements', 'settings', 'weekStatus', 'stats'] as const;
 
@@ -49,9 +56,7 @@ export function newId(): string {
 /** Legt beim ersten Start Einstellungen und Vorlagen an; ergänzt neue Vorlagen bei Updates. */
 export async function ensureSeed(): Promise<void> {
   await db.transaction('rw', [db.settings, db.exercises, db.units, db.stats], async () => {
-    if (!(await db.settings.get('main'))) {
-      await db.settings.put({ ...DEFAULT_SETTINGS, startDatum: dayKey() });
-    }
+    await db.settings.put(withDefaults(await db.settings.get('main')));
     if (!(await db.stats.get('main'))) {
       await db.stats.put({ id: 'main', aktuelleSerie: 0, besteSerie: 0, einheitenGesamt: 0 });
     }
@@ -79,10 +84,13 @@ export async function ensureSeed(): Promise<void> {
         await db.units.put({ ...u, vordefiniert: true, inRotation: existing.inRotation, reihenfolge: existing.reihenfolge });
       }
     }
+    // Vorlagen, die es in seed.ts nicht mehr gibt, entfernen (Verlauf bleibt erhalten)
+    const seedIds = new Set(SEED_UNITS.map((u) => u.id));
+    const stale = (await db.units.toArray()).filter((u) => u.vordefiniert && !seedIds.has(u.id));
+    if (stale.length) await db.units.bulkDelete(stale.map((u) => u.id));
   });
 }
 
 export async function getSettings(): Promise<Settings> {
-  const s = await db.settings.get('main');
-  return s ?? { ...DEFAULT_SETTINGS, startDatum: dayKey() };
+  return withDefaults(await db.settings.get('main'));
 }

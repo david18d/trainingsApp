@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, newId } from '../db';
+import { db, newId, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { NumField, PainSlider, Ring } from '../components/ui';
+import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
-import { KATEGORIE_NAME, type Exercise, type ParamDef, type ParamWert, type Session, type SessionEintrag, type Unit, type UnitItem } from '../types';
+import { fingerWarnung, lockedVariants, resolveItem, unitAvailable, zielText } from '../logic/phase';
+import { ABSCHLUSS, GRUNDREGELN } from '../seed';
+import {
+  KATEGORIE_NAME, PHASE_NAME,
+  type Exercise, type ParamDef, type ParamWert, type Phase, type Session, type SessionEintrag, type Settings, type Unit, type UnitVariant
+} from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
-import { clearDraft, loadDraft, saveDraft, type Draft, type DraftSet } from './training-draft';
+import { clearDraft, loadDraft, saveDraft, type Draft, type DraftEntry, type DraftSet } from './training-draft';
 
 function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | undefined {
   return [...sessions]
@@ -18,31 +24,42 @@ function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | un
 }
 
 /** Sätze vorausfüllen: letzter Wert, sonst Ziel der Einheit. */
-function initialSets(item: UnitItem, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
+function initialSets(v: UnitVariant, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
+  if (ex.messart === 'routen') return [];
   const ziel: Record<string, number | undefined> = {
-    wdh: item.zielWdh ?? (ex.messart !== 'zeit' ? 10 : undefined),
-    sekunden: item.zielSekunden ?? (ex.messart === 'zeit' ? 20 : undefined),
-    gewicht: item.zielGewicht ?? (ex.messart === 'gewicht_wdh' ? 5 : undefined)
+    wdh: v.zielWdh ?? (ex.messart !== 'zeit' ? 10 : undefined),
+    sekunden: v.zielSekunden ?? (ex.messart === 'zeit' ? 20 : undefined),
+    gewicht: v.zielGewicht ?? (ex.messart === 'gewicht_wdh' ? 5 : undefined)
   };
-  return Array.from({ length: item.saetze }, (_, i) => {
+  return Array.from({ length: v.saetze }, (_, i) => {
     const prev = last ? last.saetze[Math.min(i, last.saetze.length - 1)] : undefined;
     let set: DraftSet = { done: false };
     for (const p of setParams(ex)) {
-      const v = (prev && getSetValue(prev, p.id)) ?? ziel[p.id];
-      if (v !== undefined) set = withSetValue(set, p.id, v);
+      const val = (prev && getSetValue(prev, p.id)) ?? ziel[p.id];
+      if (val !== undefined) set = withSetValue(set, p.id, val);
     }
     return set;
   });
 }
 
+interface Data {
+  unit: Unit | undefined;
+  units: Unit[];
+  exercises: Exercise[];
+  sessions: Session[];
+  settings: Settings;
+}
+
 export function TrainingScreen({ unitId }: { unitId: string }) {
-  const data = useLiveQuery(async () => {
-    const [unit, exercises, sessions] = await Promise.all([db.units.get(unitId), db.exercises.toArray(), db.sessions.toArray()]);
-    return { unit, exercises, sessions };
+  const data = useLiveQuery(async (): Promise<Data> => {
+    const [unit, units, exercises, sessions, settings] = await Promise.all([
+      db.units.get(unitId), db.units.toArray(), db.exercises.toArray(), db.sessions.toArray(), db.settings.get('main')
+    ]);
+    return { unit, units, exercises, sessions, settings: withDefaults(settings) };
   }, [unitId]);
   if (!data) return <div className="screen" />;
   if (!data.unit) return <Missing />;
-  return <Trainer unit={data.unit} exercises={data.exercises} sessions={data.sessions} />;
+  return <Trainer {...data} unit={data.unit} />;
 }
 
 function Missing() {
@@ -56,34 +73,64 @@ function Missing() {
   );
 }
 
-function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercise[]; sessions: Session[] }) {
+function newDraft(unit: Unit, exercises: Exercise[], sessions: Session[], phase: Phase): Draft {
+  const entries: Draft['entries'] = {};
+  unit.items.forEach((item, i) => {
+    const v = resolveItem(item, phase);
+    const ex = v && exercises.find((e) => e.id === v.exerciseId);
+    if (!v || !ex) return;
+    const last = lastEntry(v.exerciseId, sessions);
+    entries[i] = { exerciseId: v.exerciseId, sets: initialSets(v, ex, last), werte: { ...(last?.werte ?? {}) } };
+  });
+  return { unitId: unit.id, startedAt: Date.now(), current: 0, round: 0, mode: 'normal', trainingsPhase: phase, phase: 'start', entries };
+}
+
+/** Nächster offener Schritt im Zirkel: Runde für Runde je ein Satz jeder Übung. */
+function nextZirkel(d: Draft, active: number[]): { i: number; r: number } | null {
+  const maxR = Math.max(0, ...active.map((i) => d.entries[i]?.sets.length ?? 0));
+  const seq: Array<[number, number]> = [];
+  for (let r = 0; r < maxR; r++) for (const i of active) if ((d.entries[i]?.sets.length ?? 0) > r) seq.push([i, r]);
+  const pos = seq.findIndex(([i, r]) => i === d.current && r === d.round);
+  for (let k = pos + 1; k < seq.length; k++) {
+    const [i, r] = seq[k];
+    const e = d.entries[i];
+    if (!e || e.skipped || e.feedback || e.sets[r].done) continue;
+    return { i, r };
+  }
+  return null;
+}
+
+function hasDone(d: Draft): boolean {
+  return Object.values(d.entries).some((e) => !e.skipped && e.sets.some((s) => s.done));
+}
+
+function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: Unit }) {
   const app = useApp();
   const exById = (id: string) => exercises.find((e) => e.id === id);
+
+  const [draft, setDraft] = useState<Draft>(() => {
+    const d = loadDraft();
+    if (d && d.unitId === unit.id && d.phase !== 'start') return d;
+    return newDraft(unit, exercises, sessions, settings.aktuellePhase);
+  });
+  const stufe = draft.trainingsPhase;
+  const variants = unit.items.map((it) => resolveItem(it, stufe));
   const isActive = (i: number) => {
-    const ex = exById(unit.items[i].exerciseId);
+    const e = draft.entries[i];
+    const ex = e && exById(e.exerciseId);
     return !!ex && !ex.pausiert;
   };
   const activeIdx = unit.items.map((_, i) => i).filter(isActive);
 
-  const [draft, setDraft] = useState<Draft>(() => {
-    const d = loadDraft();
-    if (d && d.unitId === unit.id) return d;
-    const entries: Draft['entries'] = {};
-    unit.items.forEach((item, i) => {
-      const ex = exById(item.exerciseId);
-      if (!ex) return;
-      const last = lastEntry(item.exerciseId, sessions);
-      entries[i] = { sets: initialSets(item, ex, last), werte: { ...(last?.werte ?? {}) } };
-    });
-    return { unitId: unit.id, startedAt: Date.now(), current: activeIdx[0] ?? 0, phase: activeIdx.length ? 'sets' : 'summary', entries };
-  });
   const [confirmExit, setConfirmExit] = useState(false);
   const [result, setResult] = useState<SaveResult | 'empty' | null>(null);
-  const [showPainScale, setShowPainScale] = useState(false);
+  const [satzPause, setSatzPause] = useState<number | null>(null);
   const saving = useRef(false);
+  const phaseRef = useRef(draft.phase);
+  phaseRef.current = draft.phase;
 
   useEffect(() => {
-    if (!result) saveDraft(draft);
+    if (!result && draft.phase !== 'start') saveDraft(draft);
   }, [draft, result]);
 
   // Bildschirm während des Trainings anlassen
@@ -97,6 +144,7 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
 
   useEffect(() => {
     app.setBackHandler(() => {
+      if (phaseRef.current === 'start' || phaseRef.current === 'summary') return false;
       setConfirmExit((open) => !open);
       return true;
     });
@@ -104,23 +152,48 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
   }, [app]);
 
   const update = (fn: (d: Draft) => Draft) => setDraft((d) => fn(structuredClone(d)));
-  const item = unit.items[draft.current];
-  const ex = item ? exById(item.exerciseId) : undefined;
-  const entry = draft.entries[draft.current];
-  const pos = activeIdx.indexOf(draft.current);
 
-  const goNext = () => {
-    setShowPainScale(false);
-    update((d) => {
-      const nextIdx = activeIdx[activeIdx.indexOf(d.current) + 1];
-      if (nextIdx === undefined) d.phase = 'summary';
-      else {
+  /** Zum nächsten Schritt; danach Abschluss oder Zusammenfassung. */
+  const advance = (d: Draft): Draft => {
+    if (d.mode === 'zirkel') {
+      const n = nextZirkel(d, activeIdx);
+      if (n) {
+        d.current = n.i;
+        d.round = n.r;
+        d.phase = 'sets';
+        return d;
+      }
+    } else {
+      const nextIdx = activeIdx.slice(activeIdx.indexOf(d.current) + 1).find((i) => !d.entries[i].skipped);
+      if (nextIdx !== undefined) {
         d.current = nextIdx;
         d.phase = 'sets';
+        return d;
       }
-      return d;
-    });
+    }
+    d.phase = hasDone(d) && unit.abschluss ? 'abschluss' : 'summary';
+    return d;
+  };
+
+  const goNext = () => {
+    setSatzPause(null);
+    update(advance);
     window.scrollTo(0, 0);
+  };
+
+  /** Was kommt als Nächstes? (nur zur Anzeige) */
+  const peekNext = (): string | null => {
+    const d = structuredClone(draft);
+    const e = d.entries[d.current];
+    if (!e) return null;
+    if (d.mode === 'zirkel' && d.phase === 'sets') {
+      e.sets[d.round] = { ...e.sets[d.round], done: true };
+      if (d.round >= e.sets.length - 1) e.feedback = 'gleich';
+    } else e.feedback = e.feedback ?? 'gleich';
+    const n = advance(d);
+    if (n.phase !== 'sets') return null;
+    const name = exById(n.entries[n.current].exerciseId)?.name ?? null;
+    return n.mode === 'zirkel' && name ? `${name} · Runde ${n.round + 1}` : name;
   };
 
   const finish = async () => {
@@ -132,7 +205,7 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
       const done = e?.sets.filter((s) => s.done) ?? [];
       if (!e || e.skipped || done.length === 0) continue;
       eintraege.push({
-        exerciseId: unit.items[i].exerciseId,
+        exerciseId: e.exerciseId,
         saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
         schmerzWert: e.schmerzWert,
@@ -144,12 +217,16 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
       setResult('empty');
       return;
     }
+    const abschlussSchritte = unit.abschluss ? sichtbareSchritte(unit.abschluss, settings) : [];
     const session: Session = {
       id: newId(),
       datum: new Date().toISOString(),
       unitId: unit.id,
       eintraege,
-      dauer: Math.round((Date.now() - draft.startedAt) / 1000)
+      dauer: Math.round((Date.now() - draft.startedAt) / 1000),
+      modus: draft.mode,
+      phase: stufe,
+      ...(unit.abschluss ? { abschlussErledigt: abschlussSchritte.length > 0 && abschlussSchritte.every((s) => draft.abschluss?.[s.id]) } : {})
     };
     const res = await saveSession(session);
     setResult(res);
@@ -161,14 +238,86 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.phase]);
 
-  if (draft.phase === 'summary') {
-    return <Summary unit={unit} result={result} draft={draft} />;
+  if (draft.phase === 'start') {
+    return (
+      <StartView unit={unit} units={units} sessions={sessions} exById={exById} draft={draft} activeIdx={activeIdx}
+        onStart={(mode) => {
+          unlockAudio();
+          update((d) => {
+            d.mode = mode;
+            d.startedAt = Date.now();
+            d.round = 0;
+            d.current = activeIdx[0];
+            d.phase = 'sets';
+            return d;
+          });
+          window.scrollTo(0, 0);
+        }} />
+    );
   }
 
-  if (!item || !ex || !entry) return <div className="screen" />;
+  if (draft.phase === 'summary') return <Summary unit={unit} result={result} draft={draft} />;
 
+  if (draft.phase === 'abschluss' && unit.abschluss) {
+    return (
+      <AbschlussView id={unit.abschluss} settings={settings} checked={draft.abschluss ?? {}}
+        onToggle={(id) => update((d) => { d.abschluss = { ...(d.abschluss ?? {}), [id]: !d.abschluss?.[id] }; return d; })}
+        onDone={() => update((d) => ({ ...d, phase: 'summary' }))} />
+    );
+  }
+
+  const variant = variants[draft.current];
+  const entry = draft.entries[draft.current];
+  const ex = entry ? exById(entry.exerciseId) : undefined;
+  if (!variant || !ex || !entry) return <div className="screen" />;
+
+  const zirkel = draft.mode === 'zirkel';
+  const pos = activeIdx.indexOf(draft.current);
   const doneCount = entry.sets.filter((s) => s.done).length;
-  const currentSet = entry.sets.findIndex((s) => !s.done);
+  const setIdx = zirkel ? draft.round : entry.sets.findIndex((s) => !s.done);
+  const openSet = setIdx >= 0 && entry.sets[setIdx] && !entry.sets[setIdx].done ? entry.sets[setIdx] : null;
+  const rounds = Math.max(0, ...activeIdx.map((i) => draft.entries[i]?.sets.length ?? 0));
+  const isRouten = ex.messart === 'routen';
+  const guided = !!variant.halteSekunden || (ex.messart === 'zeit' && !!variant.jeSeite);
+  const next = peekNext();
+
+  /** Satz abhaken und ggf. Satzpause starten */
+  const markDone = (si: number, patch: Partial<DraftSet> = {}) => {
+    update((d) => {
+      const sets = d.entries[d.current].sets;
+      sets[si] = { ...sets[si], ...patch, done: true };
+      return d;
+    });
+    if (!zirkel && variant.satzPauseSekunden && entry.sets.some((s, k) => k !== si && !s.done)) {
+      setSatzPause(Date.now() + variant.satzPauseSekunden * 1000);
+    }
+  };
+
+  const zirkelWeiter = () => {
+    const last = draft.round >= entry.sets.length - 1;
+    update((d) => {
+      const e = d.entries[d.current];
+      e.sets[d.round] = { ...e.sets[d.round], done: true };
+      if (last) {
+        d.phase = 'feedback';
+        return d;
+      }
+      return advance(d);
+    });
+    window.scrollTo(0, 0);
+  };
+
+  const skip = () => {
+    if (doneCount > 0) {
+      update((d) => ({ ...d, phase: 'feedback' }));
+      return;
+    }
+    update((d) => {
+      d.entries[d.current].skipped = true;
+      return advance(d);
+    });
+    window.scrollTo(0, 0);
+  };
 
   return (
     <div className="screen">
@@ -177,25 +326,50 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
           <Icon name="close" size={20} stroke={2.5} />
         </button>
         <div className="stack" style={{ gap: 6, flex: 1 }}>
-          <span className="small muted" style={{ fontWeight: 600 }}>Übung {pos + 1} von {activeIdx.length} · {unit.name}</span>
-          <div className="segments" style={{ gridTemplateColumns: `repeat(${activeIdx.length}, minmax(0, 1fr))` }}>
-            {activeIdx.map((i, k) => (
-              <span key={i} style={{ background: k < pos ? 'var(--orange)' : k === pos ? '#F5A46E' : undefined }} />
-            ))}
-          </div>
+          <span className="small muted" style={{ fontWeight: 600 }}>
+            {zirkel ? `Runde ${draft.round + 1} von ${rounds} · Übung ${pos + 1} von ${activeIdx.length}` : `Übung ${pos + 1} von ${activeIdx.length} · ${unit.name}`}
+          </span>
+          {zirkel ? (
+            <div className="segments" style={{ gridTemplateColumns: `repeat(${rounds}, minmax(0, 1fr))` }}>
+              {Array.from({ length: rounds }, (_, k) => (
+                <span key={k} style={{ background: k < draft.round ? 'var(--orange)' : k === draft.round ? '#F5A46E' : undefined }} />
+              ))}
+            </div>
+          ) : (
+            <div className="segments" style={{ gridTemplateColumns: `repeat(${activeIdx.length}, minmax(0, 1fr))` }}>
+              {activeIdx.map((i, k) => (
+                <span key={i} style={{ background: k < pos ? 'var(--orange)' : k === pos ? '#F5A46E' : undefined }} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       <div>
         <span className="tag">{KATEGORIE_NAME[ex.kategorie]}</span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
+        <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
         <details style={{ marginTop: 6 }}>
           <summary className="muted" style={{ fontSize: 15, cursor: 'pointer', minHeight: 32 }}>So geht’s</summary>
           <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>
         </details>
       </div>
 
-      {draft.phase === 'sets' && (
+      {draft.phase === 'sets' && isRouten && (
+        <RoutenView entry={entry} schwelle={settings.schwelleUebungPausieren}
+          onAdd={(schmerz) => update((d) => { d.entries[d.current].sets.push({ done: true, werte: { schmerz } }); return d; })}
+          onRemoveLast={() => update((d) => { d.entries[d.current].sets.pop(); return d; })}
+          onFinish={() => update((d) => {
+            const e = d.entries[d.current];
+            const werte = e.sets.map((s) => Number(s.werte?.schmerz ?? 0));
+            if (werte.length) e.schmerzWert = Math.max(...werte);
+            d.phase = 'feedback';
+            return d;
+          })}
+          onSkip={skip} />
+      )}
+
+      {draft.phase === 'sets' && !isRouten && (
         <>
           {exerciseParams(ex).length > 0 && (
             <section className="card stack" style={{ gap: 10, padding: '14px 16px' }}>
@@ -211,14 +385,24 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
             </section>
           )}
 
-          {ex.messart === 'zeit' && currentSet >= 0 && (
+          {satzPause && !zirkel && <SatzPause until={satzPause} onEnd={() => setSatzPause(null)} />}
+
+          {openSet && !satzPause && guided && (
+            <GuidedTimer
+              key={`${draft.current}-${setIdx}`}
+              reps={variant.halteSekunden ? Number(getSetValue(openSet, 'wdh') ?? variant.zielWdh ?? 5) : 1}
+              hold={variant.halteSekunden ?? Number(getSetValue(openSet, 'sekunden') ?? variant.zielSekunden ?? 10)}
+              pause={variant.halteSekunden ? (variant.pauseSekunden ?? 5) : 0}
+              sides={variant.jeSeite ? 2 : 1}
+              onDone={(reps) => markDone(setIdx, variant.halteSekunden && reps !== undefined ? { wdh: reps } : {})}
+            />
+          )}
+
+          {openSet && !satzPause && !guided && ex.messart === 'zeit' && (
             <HoldTimer
-              key={`${draft.current}-${currentSet}`}
-              target={item.zielSekunden ?? entry.sets[currentSet].sekunden ?? 20}
-              onStop={(sec) => update((d) => {
-                d.entries[d.current].sets[currentSet] = { ...d.entries[d.current].sets[currentSet], sekunden: sec, done: true };
-                return d;
-              })}
+              key={`${draft.current}-${setIdx}`}
+              target={Number(getSetValue(openSet, 'sekunden') ?? variant.zielSekunden ?? 20)}
+              onStop={(sec) => markDone(setIdx, { sekunden: sec })}
             />
           )}
 
@@ -229,35 +413,51 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
                 n={si + 1}
                 set={s}
                 ex={ex}
-                current={si === currentSet}
-                onChange={(next) => update((d) => {
-                  const sets = d.entries[d.current].sets;
-                  // Geänderte Werte in die folgenden, noch offenen Sätze übernehmen
-                  for (const p of setParams(ex)) {
-                    const alt = getSetValue(sets[si], p.id);
-                    const neu = getSetValue(next, p.id);
-                    if (alt === neu) continue;
-                    for (let k = si + 1; k < sets.length; k++) {
-                      const v = getSetValue(sets[k], p.id);
-                      if (!sets[k].done && (v === undefined || v === alt)) sets[k] = withSetValue(sets[k], p.id, neu);
-                    }
+                current={si === setIdx}
+                onChange={(nextSet) => {
+                  if (nextSet.done && !s.done) {
+                    markDone(si, nextSet);
+                    return;
                   }
-                  sets[si] = next;
-                  return d;
-                })}
+                  update((d) => {
+                    const sets = d.entries[d.current].sets;
+                    // Geänderte Werte in die folgenden, noch offenen Sätze übernehmen
+                    for (const p of setParams(ex)) {
+                      const alt = getSetValue(sets[si], p.id);
+                      const neu = getSetValue(nextSet, p.id);
+                      if (alt === neu) continue;
+                      for (let k = si + 1; k < sets.length; k++) {
+                        const v = getSetValue(sets[k], p.id);
+                        if (!sets[k].done && (v === undefined || v === alt)) sets[k] = withSetValue(sets[k], p.id, neu);
+                      }
+                    }
+                    sets[si] = nextSet;
+                    return d;
+                  });
+                }}
               />
             ))}
           </div>
 
-          <PausedHint unit={unit} exById={exById} />
+          <PausedHint unit={unit} stufe={stufe} exById={exById} />
 
-          <div className="stack" style={{ marginTop: 'auto' }}>
-            <button className="btn" disabled={doneCount === 0} onClick={() => update((d) => ({ ...d, phase: 'feedback' }))}>
-              {doneCount === entry.sets.length ? 'Übung geschafft' : doneCount > 0 ? `Weiter mit ${doneCount} von ${entry.sets.length} Sätzen` : 'Hake mindestens einen Satz ab'}
-            </button>
-            <button className="btn ghost" onClick={() => { update((d) => { d.entries[d.current].skipped = true; return d; }); goNext(); }}>
-              Übung überspringen
-            </button>
+          <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
+            {zirkel ? (
+              <>
+                {next && <span className="small muted">Als Nächstes: {next}</span>}
+                <button className="btn" onClick={zirkelWeiter}>
+                  {entry.sets[draft.round]?.done ? 'Weiter' : 'Satz geschafft'}
+                </button>
+                <button className="btn ghost" onClick={skip}>{doneCount > 0 ? 'Übung für heute beenden' : 'Übung überspringen'}</button>
+              </>
+            ) : (
+              <>
+                <button className="btn" disabled={doneCount === 0} onClick={() => { setSatzPause(null); update((d) => ({ ...d, phase: 'feedback' })); }}>
+                  {doneCount === entry.sets.length ? 'Übung geschafft' : doneCount > 0 ? `Weiter mit ${doneCount} von ${entry.sets.length} Sätzen` : 'Hake mindestens einen Satz ab'}
+                </button>
+                <button className="btn ghost" onClick={skip}>Übung überspringen</button>
+              </>
+            )}
           </div>
         </>
       )}
@@ -275,15 +475,13 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
                 </button>
               ))}
             </div>
-            {!showPainScale ? (
-              <button className="btn ghost" style={{ justifyContent: 'flex-start', padding: 0 }} onClick={() => {
-                setShowPainScale(true);
-                update((d) => { d.entries[d.current].schmerzWert = d.entries[d.current].schmerzWert ?? 0; return d; });
-              }}>Optional: Schmerz genauer angeben</button>
+            {entry.schmerzWert === undefined ? (
+              <button className="btn ghost" style={{ justifyContent: 'flex-start', padding: 0 }}
+                onClick={() => update((d) => { d.entries[d.current].schmerzWert = 0; return d; })}>Optional: Schmerz genauer angeben</button>
             ) : (
               <div className="stack">
-                <PainSlider value={entry.schmerzWert ?? 0} onChange={(v) => update((d) => { d.entries[d.current].schmerzWert = v; return d; })} />
-                <button className="btn ghost" onClick={() => { setShowPainScale(false); update((d) => { delete d.entries[d.current].schmerzWert; return d; }); }}>Doch keinen Wert angeben</button>
+                <PainSlider value={entry.schmerzWert} onChange={(v) => update((d) => { d.entries[d.current].schmerzWert = v; return d; })} />
+                <button className="btn ghost" onClick={() => update((d) => { delete d.entries[d.current].schmerzWert; return d; })}>Doch keinen Wert angeben</button>
               </div>
             )}
           </section>
@@ -291,11 +489,9 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
             <p className="notice warn" role="status">Danke, dass du ehrlich bist. Wenn das öfter passiert, pausiert BackUp die Übung für dich – du kannst sie jederzeit wieder aktivieren.</p>
           )}
           <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
-            {pos + 1 < activeIdx.length && (
-              <span className="small muted">Als Nächstes: {exById(unit.items[activeIdx[pos + 1]].exerciseId)?.name}</span>
-            )}
+            {next && <span className="small muted">Als Nächstes: {next}</span>}
             <button className="btn" disabled={!entry.feedback} onClick={goNext}>
-              {pos + 1 < activeIdx.length ? 'Weiter' : 'Training abschließen'}
+              {next ? 'Weiter' : unit.abschluss ? 'Weiter zum Abschluss' : 'Training abschließen'}
             </button>
           </div>
         </div>
@@ -307,9 +503,9 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
             <h2 id="exit-title">Training unterbrechen?</h2>
             <p className="muted">Du kannst später genau hier weitermachen.</p>
             <button className="btn" onClick={() => { saveDraft(draft); app.pop(); }}>Später weitermachen</button>
-            {draft.current !== activeIdx[0] || doneCount > 0 ? (
+            {hasDone(draft) && (
               <button className="btn secondary" onClick={() => update((d) => ({ ...d, phase: 'summary' }))}>Jetzt beenden und speichern</button>
-            ) : null}
+            )}
             <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>Training verwerfen</button>
           </div>
         </div>
@@ -318,8 +514,189 @@ function Trainer({ unit, exercises, sessions }: { unit: Unit; exercises: Exercis
   );
 }
 
-function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exercise | undefined }) {
-  const paused = unit.items.map((i) => exById(i.exerciseId)).filter((e): e is Exercise => !!e && e.pausiert);
+function StartView({ unit, units, sessions, exById, draft, activeIdx, onStart }: {
+  unit: Unit; units: Unit[]; sessions: Session[]; exById: (id: string) => Exercise | undefined;
+  draft: Draft; activeIdx: number[]; onStart: (mode: Draft['mode']) => void;
+}) {
+  const app = useApp();
+  const [mode, setMode] = useState<Draft['mode']>('normal');
+  const phase = draft.trainingsPhase;
+  const verfuegbar = unitAvailable(unit, phase);
+  const finger = unit.fingerEinheit ? fingerWarnung(units, sessions).text : null;
+
+  return (
+    <div className="screen">
+      <div className="row">
+        <button className="icon-btn" aria-label="Zurück" onClick={app.pop}>
+          <Icon name="back" size={20} stroke={2.5} />
+        </button>
+        <span className="small muted" style={{ fontWeight: 600 }}>Phase {phase} · {PHASE_NAME[phase]}</span>
+      </div>
+      <div>
+        <h1 style={{ fontSize: 30 }}>{unit.name}</h1>
+        {unit.dauerMin && <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>ca. {unit.dauerMin} Min.</p>}
+      </div>
+
+      {!verfuegbar ? (
+        <>
+          <p className="notice peach">Diese Einheit ist ab Phase {unit.abPhase} ({PHASE_NAME[unit.abPhase ?? 1]}) freigeschaltet. Stell die Phase in den Einstellungen um, wenn dein Physio zustimmt.</p>
+          <button className="btn" onClick={app.pop}>Zurück</button>
+        </>
+      ) : (
+        <>
+          {unit.hinweis && <p className="notice peach">{unit.hinweis}</p>}
+          {finger && <p className="notice warn" role="status">{finger}</p>}
+
+          <section className="card stack" style={{ gap: 12 }}>
+            {unit.items.map((item, i) => {
+              const v = resolveItem(item, phase);
+              const ex = v && exById(v.exerciseId);
+              const locked = lockedVariants(item, phase);
+              const aktiv = activeIdx.includes(i);
+              return (
+                <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5 }}>
+                  {v && ex ? (
+                    <>
+                      <span style={{ fontWeight: 700, fontSize: 17 }}>{ex.name}{ex.pausiert ? ' · pausiert' : ''}</span>
+                      <span className="small muted">{zielText(v, ex)}</span>
+                    </>
+                  ) : (
+                    <span className="small muted">Noch nicht freigeschaltet</span>
+                  )}
+                  {locked.map((l) => (
+                    <span key={l.exerciseId} className="small" style={{ color: 'var(--soft)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Icon name="lock" size={14} /> ab Phase {l.phase}: {exById(l.exerciseId)?.name ?? l.exerciseId}
+                    </span>
+                  ))}
+                </div>
+              );
+            })}
+          </section>
+
+          <details className="card" style={{ padding: '12px 16px' }}>
+            <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Grundregeln</summary>
+            <ul className="stack" style={{ gap: 8, paddingLeft: 18, marginTop: 8, fontSize: 15, lineHeight: 1.45 }}>
+              {GRUNDREGELN.map((r) => <li key={r}>{r}</li>)}
+            </ul>
+          </details>
+
+          {!unit.keinZirkel && (
+            <section className="stack" style={{ gap: 8 }}>
+              <span className="label">Wie möchtest du trainieren?</span>
+              <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {([['normal', 'Normal', 'Übung für Übung'], ['zirkel', 'Zirkel', 'Runde für Runde']] as const).map(([k, label, sub]) => (
+                  <button key={k} className="chip" aria-pressed={mode === k} onClick={() => setMode(k)}
+                    style={{ height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                    <span style={{ fontWeight: 700 }}>{label}</span>
+                    <span style={{ fontSize: 13, opacity: 0.8 }}>{sub}</span>
+                  </button>
+                ))}
+              </div>
+              {mode === 'zirkel' && <p className="small muted">Je ein Satz jeder Übung, dann die nächste Runde.</p>}
+            </section>
+          )}
+
+          <div className="stack" style={{ marginTop: 'auto' }}>
+            {activeIdx.length === 0 && <p className="small muted">Alle Übungen dieser Einheit sind gerade pausiert.</p>}
+            <button className="btn" disabled={activeIdx.length === 0} onClick={() => onStart(unit.keinZirkel ? 'normal' : mode)}>Los geht’s</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function sichtbareSchritte(id: NonNullable<Unit['abschluss']>, settings: Settings) {
+  return ABSCHLUSS[id].schritte.filter((s) => !s.physio || settings.physioSchritteZeigen);
+}
+
+function AbschlussView({ id, settings, checked, onToggle, onDone }: {
+  id: NonNullable<Unit['abschluss']>; settings: Settings; checked: Record<string, boolean>; onToggle: (id: string) => void; onDone: () => void;
+}) {
+  const schritte = sichtbareSchritte(id, settings);
+  const alle = schritte.every((s) => checked[s.id]);
+  return (
+    <div className="screen">
+      <div>
+        <span className="tag">Abschluss</span>
+        <h1 style={{ marginTop: 8, fontSize: 30 }}>{ABSCHLUSS[id].name}</h1>
+        <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>Ruhig dehnen, nicht wippen. Hak ab, was du gemacht hast.</p>
+      </div>
+      <div className="stack" style={{ gap: 8 }}>
+        {schritte.map((s) => (
+          <div key={s.id} className={`set-row${checked[s.id] ? ' done' : ''}`}>
+            <button className="set-check" aria-pressed={!!checked[s.id]} aria-label={`${s.text} ${checked[s.id] ? 'erledigt' : 'abhaken'}`} onClick={() => onToggle(s.id)}>
+              {checked[s.id] ? <Icon name="check" size={22} stroke={3} /> : null}
+            </button>
+            <div className="stack" style={{ gap: 2, flex: 1 }}>
+              <span style={{ fontWeight: 600 }}>{s.text}</span>
+              <span className="small muted">{s.dauer}{s.physio ? ` · ${s.physio}` : ''}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="stack" style={{ marginTop: 'auto' }}>
+        <button className="btn" onClick={onDone}>{alle ? 'Training abschließen' : 'Fertig'}</button>
+        {!alle && <button className="btn ghost" onClick={onDone}>Abschluss heute auslassen</button>}
+      </div>
+    </div>
+  );
+}
+
+function RoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
+  entry: DraftEntry; schwelle: number; onAdd: (schmerz: number) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
+}) {
+  const [frage, setFrage] = useState(false);
+  const werte = entry.sets.map((s) => Number(s.werte?.schmerz ?? 0));
+  const zuViel = werte.length > 0 && werte[werte.length - 1] >= schwelle;
+  return (
+    <div className="stack" style={{ gap: 14, flex: 1 }}>
+      <section className="card stack" style={{ alignItems: 'center', gap: 4 }}>
+        <span className="display" style={{ fontWeight: 800, fontSize: 56, lineHeight: 1 }}>{werte.length}</span>
+        <span className="muted">{werte.length === 1 ? 'Route geschafft' : 'Routen geschafft'}</span>
+      </section>
+
+      {frage ? (
+        <section className="card stack" style={{ gap: 10 }}>
+          <h2 style={{ fontSize: 20 }}>Wie stark ist der Rückenschmerz gerade?</h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 6 }}>
+            {Array.from({ length: 11 }, (_, n) => (
+              <button key={n} className="chip" style={{ height: 52, padding: 0 }} aria-label={`Schmerz ${n}`} onClick={() => { onAdd(n); setFrage(false); }}>{n}</button>
+            ))}
+          </div>
+          <button className="btn ghost" onClick={() => setFrage(false)}>Abbrechen</button>
+        </section>
+      ) : (
+        <button className="btn" onClick={() => setFrage(true)}>Route geschafft</button>
+      )}
+
+      {zuViel && <p className="notice warn" role="status">Der Rücken meldet sich deutlich. Hör für heute lieber auf – das ist eine gute Entscheidung, keine Niederlage.</p>}
+
+      {werte.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          {werte.map((w, i) => (
+            <div key={i} className="spread small" style={{ padding: '4px 4px' }}>
+              <span>Route {i + 1}</span>
+              <span className="muted">Schmerz {w}</span>
+            </div>
+          ))}
+          <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onRemoveLast}>Letzte Route entfernen</button>
+        </div>
+      )}
+
+      <div className="stack" style={{ marginTop: 'auto' }}>
+        <button className="btn secondary" disabled={werte.length === 0} onClick={onFinish}>Fertig mit Klettern</button>
+        {werte.length === 0 && <button className="btn ghost" onClick={onSkip}>Heute nicht klettern</button>}
+      </div>
+    </div>
+  );
+}
+
+function PausedHint({ unit, stufe, exById }: { unit: Unit; stufe: Phase; exById: (id: string) => Exercise | undefined }) {
+  const paused = unit.items
+    .map((i) => resolveItem(i, stufe))
+    .map((v) => (v ? exById(v.exerciseId) : undefined))
+    .filter((e): e is Exercise => !!e && e.pausiert);
   if (paused.length === 0) return null;
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -379,40 +756,152 @@ function SetRow({ n, set, ex, current, onChange }: { n: number; set: DraftSet; e
   );
 }
 
-function beep() {
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.25, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.6);
-  } catch {
-    /* ohne Ton */
+function useNow(active: boolean, ms = 200): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [active, ms]);
+  return now;
+}
+
+/** Pause zwischen zwei Sätzen mit Countdown. */
+function SatzPause({ until, onEnd }: { until: number; onEnd: () => void }) {
+  const now = useNow(true, 250);
+  const rest = Math.max(0, Math.ceil((until - now) / 1000));
+  const ended = useRef(false);
+  const lastRest = useRef(-1);
+  useEffect(() => {
+    if (rest !== lastRest.current && rest <= 3 && rest > 0) beepTick();
+    lastRest.current = rest;
+    if (rest === 0 && !ended.current) {
+      ended.current = true;
+      beepGo();
+      onEnd();
+    }
+  }, [rest, onEnd]);
+  return (
+    <section className="card stack" style={{ alignItems: 'center', gap: 8 }} role="timer" aria-label={`Pause, noch ${rest} Sekunden`}>
+      <span className="label">Pause</span>
+      <span className="display" style={{ fontWeight: 800, fontSize: 46, lineHeight: 1 }}>{formatDuration(rest)}</span>
+      <button className="btn ghost small" onClick={onEnd}>Pause überspringen</button>
+    </section>
+  );
+}
+
+type Segment = { kind: 'vor' | 'halten' | 'pause' | 'wechsel'; dur: number; rep: number; side: number };
+
+function buildSegments(reps: number, hold: number, pause: number, sides: number): Segment[] {
+  const segs: Segment[] = [{ kind: 'vor', dur: 3, rep: 0, side: 0 }];
+  for (let side = 0; side < sides; side++) {
+    for (let rep = 0; rep < reps; rep++) {
+      segs.push({ kind: 'halten', dur: hold, rep, side });
+      if (rep < reps - 1 && pause > 0) segs.push({ kind: 'pause', dur: pause, rep, side });
+    }
+    if (side < sides - 1) segs.push({ kind: 'wechsel', dur: 8, rep: reps - 1, side });
   }
-  navigator.vibrate?.(300);
+  return segs;
+}
+
+/** Geführter Timer: zählt Halten und Pause automatisch, Wiederholung für Wiederholung. */
+function GuidedTimer({ reps, hold, pause, sides, onDone }: { reps: number; hold: number; pause: number; sides: number; onDone: (reps?: number) => void }) {
+  const segs = buildSegments(Math.max(1, reps), hold, pause, sides);
+  const total = segs.reduce((a, s) => a + s.dur, 0);
+  const [acc, setAcc] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [started, setStarted] = useState(false);
+  const now = useNow(startedAt !== null);
+  const elapsed = acc + (startedAt !== null ? now - startedAt : 0) / 1000;
+
+  let idx = 0;
+  let segStart = 0;
+  while (idx < segs.length && elapsed >= segStart + segs[idx].dur) {
+    segStart += segs[idx].dur;
+    idx++;
+  }
+  const fertig = idx >= segs.length;
+  const seg = segs[Math.min(idx, segs.length - 1)];
+  const rest = fertig ? 0 : Math.max(0, Math.ceil(segStart + seg.dur - elapsed));
+  const lastIdx = useRef(-1);
+  const lastRest = useRef(-1);
+
+  useEffect(() => {
+    if (!started) return;
+    if (idx !== lastIdx.current) {
+      lastIdx.current = idx;
+      if (fertig) {
+        beepDone();
+        onDone(reps);
+        return;
+      }
+      if (seg.kind === 'halten') beepGo();
+      else if (seg.kind !== 'vor') beepRest();
+    }
+    if (!fertig && seg.kind !== 'halten' && rest !== lastRest.current && rest <= 3 && rest > 0) beepTick();
+    lastRest.current = rest;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idx, rest, started]);
+
+  const laeuft = startedAt !== null;
+  const pauseToggle = () => {
+    if (laeuft) {
+      setAcc(elapsed);
+      setStartedAt(null);
+    } else {
+      setStartedAt(Date.now());
+    }
+  };
+  const abgeschlosseneWdh = segs.slice(0, idx).filter((s) => s.kind === 'halten' && s.side === sides - 1).length;
+
+  const label = { vor: 'Gleich geht’s los', halten: 'Halten', pause: 'Pause', wechsel: 'Seite wechseln' }[seg.kind];
+  const farbe = seg.kind === 'halten' ? 'var(--orange)' : 'var(--soft)';
+
+  if (!started) {
+    return (
+      <div className="stack" style={{ alignItems: 'center', gap: 12 }}>
+        <p className="muted small" style={{ textAlign: 'center' }}>
+          Der Timer zählt {reps > 1 ? `${reps} × ${hold} s Halten mit ${pause} s Pause` : `${hold} s`}{sides > 1 ? ' je Seite' : ''} und piept bei jedem Wechsel.
+        </p>
+        <button className="btn secondary" onClick={() => { unlockAudio(); setStarted(true); setStartedAt(Date.now()); }}>
+          <Icon name="play" size={20} /> Satz starten
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack" style={{ alignItems: 'center', gap: 12 }}>
+      <Ring value={fertig ? total : elapsed - segStart} max={fertig ? total : seg.dur} size={196} stroke={14} label={`${label}, noch ${rest} Sekunden`}>
+        <span style={{ fontWeight: 700, fontSize: 18, color: farbe }}>{fertig ? 'Satz geschafft!' : label}</span>
+        <span className="display" style={{ fontWeight: 800, fontSize: 52, lineHeight: 1 }}>{rest}</span>
+        <span className="muted" style={{ fontSize: 14, marginTop: 4 }}>
+          {reps > 1 ? `Wdh ${Math.min(seg.rep + 1, reps)} von ${reps}` : ''}{reps > 1 && sides > 1 ? ' · ' : ''}{sides > 1 ? `Seite ${seg.side + 1} von ${sides}` : ''}
+        </span>
+      </Ring>
+      {!fertig && (
+        <div className="row" style={{ gap: 8, width: '100%' }}>
+          <button className="btn secondary" style={{ flex: 1 }} onClick={pauseToggle}>
+            <Icon name={laeuft ? 'pause' : 'play'} size={20} /> {laeuft ? 'Anhalten' : 'Weiter'}
+          </button>
+          <button className="btn dark" style={{ flex: 1 }} onClick={() => onDone(Math.max(1, abgeschlosseneWdh))}>Satz beenden</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function HoldTimer({ target, onStop }: { target: number; onStop: (sec: number) => void }) {
   const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const now = useNow(startedAt !== null);
   const beeped = useRef(false);
-  const elapsed = startedAt ? Math.floor((now - startedAt) / 1000) : 0;
-
-  useEffect(() => {
-    if (!startedAt) return;
-    const t = setInterval(() => setNow(Date.now()), 200);
-    return () => clearInterval(t);
-  }, [startedAt]);
+  const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
 
   useEffect(() => {
     if (startedAt && elapsed >= target && !beeped.current) {
       beeped.current = true;
-      beep();
+      beepDone();
     }
   }, [elapsed, target, startedAt]);
 
@@ -427,7 +916,7 @@ function HoldTimer({ target, onStop }: { target: number; onStop: (sec: number) =
           <Icon name="pause" size={20} stroke={2.5} /> Stopp – Satz fertig
         </button>
       ) : (
-        <button className="btn secondary" onClick={() => { setStartedAt(Date.now()); setNow(Date.now()); }}>
+        <button className="btn secondary" onClick={() => { unlockAudio(); setStartedAt(Date.now()); }}>
           <Icon name="play" size={20} /> Timer starten
         </button>
       )}
@@ -454,7 +943,7 @@ function Summary({ unit, result, draft }: { unit: Unit; result: SaveResult | 'em
             <Icon name="check" size={44} stroke={3} />
           </div>
           <h1 style={{ textAlign: 'center' }}>Stark gemacht!</h1>
-          <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name} · {minutes} Min.</p>
+          <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name} · {minutes} Min.{draft.mode === 'zirkel' ? ' · Zirkel' : ''}</p>
           {result.paused.map((p) => (
             <p key={p.exercise.id} className="notice warn">
               <b>{p.exercise.name}</b> pausiert, weil sie zuletzt Schmerzen verursacht hat. Du kannst sie jederzeit wieder aktivieren.

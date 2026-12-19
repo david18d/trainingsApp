@@ -9,7 +9,8 @@ export const PARAM_KATALOG: ParamDef[] = [
   { id: 'leiste', name: 'Leistentiefe', einheit: 'mm', typ: 'zahl', proSatz: false, schritt: 1 },
   { id: 'griff', name: 'Griffart', einheit: '', typ: 'text', proSatz: false },
   { id: 'band', name: 'Bandstärke', einheit: '', typ: 'text', proSatz: false },
-  { id: 'hoehe', name: 'Erhöhung', einheit: 'cm', typ: 'zahl', proSatz: false, schritt: 5 }
+  { id: 'hoehe', name: 'Erhöhung', einheit: 'cm', typ: 'zahl', proSatz: false, schritt: 5 },
+  { id: 'schmerz', name: 'Schmerz danach', einheit: '', typ: 'zahl', proSatz: true, schritt: 1 }
 ];
 
 const CORE = ['wdh', 'sekunden', 'gewicht'] as const;
@@ -24,6 +25,7 @@ export function katalog(id: string): ParamDef {
 export function mainParamIds(messart: Messart): string[] {
   if (messart === 'wdh') return ['wdh'];
   if (messart === 'zeit') return ['sekunden'];
+  if (messart === 'routen') return ['schmerz'];
   return ['gewicht', 'wdh'];
 }
 

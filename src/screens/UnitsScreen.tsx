@@ -1,31 +1,31 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, newId } from '../db';
+import { db, newId, withDefaults } from '../db';
+import { resolveItem, unitAvailable, zielText } from '../logic/phase';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
-import { KATEGORIE_NAME, type Exercise, type Kategorie, type Unit, type UnitItem } from '../types';
-
-function targetText(item: UnitItem, ex?: Exercise): string {
-  if (!ex) return '';
-  if (ex.messart === 'zeit') return `${item.saetze} × ${item.zielSekunden ?? 0} s`;
-  if (ex.messart === 'wdh') return `${item.saetze} × ${item.zielWdh ?? 0}`;
-  return `${item.saetze} × ${item.zielWdh ?? 0} à ${item.zielGewicht ?? 0} kg`;
-}
+import { KATEGORIE_NAME, PHASE_NAME, type Exercise, type Kategorie, type Unit, type UnitItem } from '../types';
 
 export function UnitsScreen() {
   const app = useApp();
   const data = useLiveQuery(async () => ({
     units: await db.units.orderBy('reihenfolge').toArray(),
-    exercises: await db.exercises.toArray()
+    exercises: await db.exercises.toArray(),
+    settings: withDefaults(await db.settings.get('main'))
   }), []);
   if (!data) return <div className="screen" />;
-  const { units, exercises } = data;
+  const { units, exercises, settings } = data;
+  const phase = settings.aktuellePhase;
 
   const copy = async (u: Unit) => {
     const max = Math.max(0, ...units.map((x) => x.reihenfolge));
     const id = newId();
-    await db.units.put({ id, name: `Kopie von ${u.name}`, vordefiniert: false, items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false });
+    const { abschluss, hinweis, abPhase, keinZirkel, fingerEinheit, dauerMin } = u;
+    await db.units.put({
+      id, name: `Kopie von ${u.name}`, vordefiniert: false, items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
+      abschluss, hinweis, abPhase, keinZirkel, fingerEinheit, dauerMin
+    });
     app.push({ name: 'unitEdit', unitId: id });
   };
 
@@ -41,18 +41,24 @@ export function UnitsScreen() {
       <h1>Einheiten</h1>
       <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Einheiten in der Rotation werden dir abwechselnd als „Nächste Einheit“ vorgeschlagen. Starten kannst du jede.</p>
       {units.map((u) => {
-        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
+        const names = u.items
+          .map((i) => resolveItem(i, phase))
+          .map((v) => v && exercises.find((e) => e.id === v.exerciseId)?.name)
+          .filter(Boolean);
+        const frei = unitAvailable(u, phase);
         return (
-          <section key={u.id} className="card stack" style={{ gap: 12 }}>
+          <section key={u.id} className="card stack" style={{ gap: 12, opacity: frei ? 1 : 0.6 }}>
             <div className="spread" style={{ alignItems: 'flex-start' }}>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: 19 }}>{u.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>{u.items.length} Übungen: {names.join(', ') || '–'}</p>
+                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>
+                  {frei ? `${names.length} ${names.length === 1 ? 'Übung' : 'Übungen'}: ${names.join(', ') || '–'}` : `ab Phase ${u.abPhase} (${PHASE_NAME[u.abPhase ?? 1]})`}
+                </p>
               </div>
               <span className={u.vordefiniert ? 'tag grey' : 'tag'}>{u.vordefiniert ? 'Vorlage' : 'Eigene'}</span>
             </div>
             <Switch checked={u.inRotation} onChange={(v) => db.units.update(u.id, { inRotation: v })} label="In der Rotation" />
-            <button className="btn" disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
+            <button className="btn" disabled={u.items.length === 0 || !frei} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
             <div className={u.vordefiniert ? 'stack' : 'grid2'}>
               {!u.vordefiniert && (
                 <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
@@ -90,7 +96,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
     setItems(items);
   };
   const add = (ex: Exercise) => {
-    const item: UnitItem = { exerciseId: ex.id, saetze: 3 };
+    const item: UnitItem = { exerciseId: ex.id, saetze: ex.messart === 'routen' ? 0 : 3 };
     if (ex.messart === 'zeit') item.zielSekunden = 20;
     if (ex.messart === 'wdh') item.zielWdh = 10;
     if (ex.messart === 'gewicht_wdh') { item.zielWdh = 10; item.zielGewicht = 5; }
@@ -117,7 +123,12 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
               <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <div style={{ minWidth: 0 }}>
                   <h3>{ex?.name ?? 'Unbekannte Übung'}</h3>
-                  <p className="small muted" style={{ marginTop: 2 }}>{ex ? KATEGORIE_NAME[ex.kategorie] : ''} · {targetText(item, ex)}</p>
+                  <p className="small muted" style={{ marginTop: 2 }}>{ex ? KATEGORIE_NAME[ex.kategorie] : ''} · {zielText(item, ex)}</p>
+                  {item.weitere?.map((w) => (
+                    <p key={w.exerciseId} className="small muted" style={{ marginTop: 2 }}>
+                      ab Phase {w.phase}: {exercises.find((e) => e.id === w.exerciseId)?.name ?? '–'}
+                    </p>
+                  ))}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   <button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>
@@ -125,7 +136,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
                   <button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Entfernen" onClick={() => setItems(unit.items.filter((_, k) => k !== i))}><Icon name="trash" size={18} /></button>
                 </div>
               </div>
-              <div className="spread"><span className="label">Sätze</span><Stepper label="Sätze" value={item.saetze} min={1} max={10} onChange={(v) => updateItem(i, { saetze: v })} /></div>
+              {ex?.messart !== 'routen' && <div className="spread"><span className="label">Sätze</span><Stepper label="Sätze" value={item.saetze} min={1} max={10} onChange={(v) => updateItem(i, { saetze: v })} /></div>}
               {ex?.messart === 'zeit' && (
                 <div className="spread"><span className="label">Sekunden</span><Stepper label="Sekunden" value={item.zielSekunden ?? 20} min={5} max={600} step={5} onChange={(v) => updateItem(i, { zielSekunden: v })} /></div>
               )}

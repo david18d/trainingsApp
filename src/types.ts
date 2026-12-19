@@ -1,5 +1,7 @@
 export type Kategorie = 'ruecken_rumpf' | 'kletterkraft' | 'ausgleich';
-export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh';
+export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'routen';
+export type Phase = 1 | 2 | 3;
+export type AbschlussId = 'C1' | 'C2';
 export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
 export type WochenStatusArt = 'erreicht' | 'schmerzwoche' | 'joker' | 'verpasst';
@@ -32,12 +34,30 @@ export interface Exercise {
   parameter?: ParamDef[];
 }
 
-export interface UnitItem {
+/** Eine Übung mit Vorgaben – Grundvariante oder spätere Phase eines Slots. */
+export interface UnitVariant {
   exerciseId: string;
   saetze: number;
   zielWdh?: number;
   zielSekunden?: number;
   zielGewicht?: number;
+  /** Anzeige statt der genauen Zahl, z. B. „8–12“ oder „max.“ */
+  zielHinweis?: string;
+  /** Jede Wiederholung so lange halten (geführter Timer) */
+  halteSekunden?: number;
+  /** Pause zwischen den Wiederholungen beim geführten Timer */
+  pauseSekunden?: number;
+  /** Pause zwischen den Sätzen */
+  satzPauseSekunden?: number;
+  jeSeite?: boolean;
+  /** Ab welcher Trainingsphase diese Variante gilt (Standard 1) */
+  phase?: Phase;
+}
+
+/** Ein Übungs-Slot einer Einheit mit optionaler Progressionskette. */
+export interface UnitItem extends UnitVariant {
+  /** Progression: Varianten für spätere Phasen */
+  weitere?: UnitVariant[];
 }
 
 export interface Unit {
@@ -48,6 +68,15 @@ export interface Unit {
   reihenfolge: number;
   /** Teil der festen Rotation für „Nächste Einheit“ */
   inRotation: boolean;
+  abschluss?: AbschlussId;
+  /** Hinweis beim Start der Einheit */
+  hinweis?: string;
+  /** Erst ab dieser Phase verfügbar */
+  abPhase?: Phase;
+  keinZirkel?: boolean;
+  /** Finger-Einheit: 48 h Abstand, max. 2× pro Woche */
+  fingerEinheit?: boolean;
+  dauerMin?: number;
 }
 
 export interface SatzWert {
@@ -75,6 +104,9 @@ export interface Session {
   eintraege: SessionEintrag[];
   /** Sekunden */
   dauer: number;
+  modus?: 'normal' | 'zirkel';
+  phase?: Phase;
+  abschlussErledigt?: boolean;
 }
 
 export interface PainLog {
@@ -108,6 +140,9 @@ export interface Settings {
   jokerProMonat: number;
   /** Tag der ersten Nutzung, YYYY-MM-DD */
   startDatum: string;
+  aktuellePhase: Phase;
+  /** Abschluss-Schritte „nur nach Anleitung durch Physio“ anzeigen */
+  physioSchritteZeigen: boolean;
 }
 
 export interface WeekStatus {
@@ -140,5 +175,12 @@ export const ORT_NAME: Record<Ort, string> = {
 export const MESSART_NAME: Record<Messart, string> = {
   wdh: 'Wiederholungen',
   zeit: 'Haltezeit',
-  gewicht_wdh: 'Gewicht + Wiederholungen'
+  gewicht_wdh: 'Gewicht + Wiederholungen',
+  routen: 'Routen'
+};
+
+export const PHASE_NAME: Record<Phase, string> = {
+  1: 'Schutz',
+  2: 'Aufbau',
+  3: 'Leistung'
 };

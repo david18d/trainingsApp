@@ -1,17 +1,23 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db } from '../db';
+import { db, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
-import { ScreenHeader, Stepper } from '../components/ui';
-import type { Settings } from '../types';
+import { ScreenHeader, Stepper, Switch } from '../components/ui';
+import { PHASE_NAME, type Phase, type Settings } from '../types';
 import { formatLong, dayKey } from '../logic/dates';
 import { readBackup, restoreBackup, RestoreError, shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
 
+const PHASE_TEXT: Record<Phase, string> = {
+  1: 'Stabilität aufbauen, Rücken schonen. Leichte Varianten.',
+  2: 'Wenn der Alltagsschmerz seit 2 Wochen höchstens 3 ist und nichts mehr ins Bein zieht.',
+  3: 'Wenn der Schmerz seit 4 Wochen höchstens 2 ist und dein Physio zustimmt. Mit Toprope-Klettern.'
+};
+
 export function SettingsScreen() {
   const app = useApp();
-  const settings = useLiveQuery(() => db.settings.get('main'), []);
+  const settings = useLiveQuery(() => db.settings.get('main').then((s) => (s ? withDefaults(s) : undefined)), []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Record<string, unknown[]> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,6 +77,22 @@ export function SettingsScreen() {
   return (
     <div className="screen">
       <ScreenHeader title="Einstellungen" onBack={app.pop} />
+
+      <section className="card stack" style={{ gap: 12 }}>
+        <h2>Trainingsphase</h2>
+        <p className="notice peach">Wechsle die Phase nur nach Absprache mit deinem Physio. BackUp wechselt nie von selbst.</p>
+        <div className="stack" style={{ gap: 8 }}>
+          {([1, 2, 3] as Phase[]).map((p) => (
+            <button key={p} className="chip" aria-pressed={settings.aktuellePhase === p} onClick={() => set({ aktuellePhase: p })}
+              style={{ height: 'auto', minHeight: 64, padding: '10px 14px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left' }}>
+              <span style={{ fontWeight: 700 }}>Phase {p} · {PHASE_NAME[p]}</span>
+              <span style={{ fontSize: 13, opacity: 0.8, fontWeight: 500 }}>{PHASE_TEXT[p]}</span>
+            </button>
+          ))}
+        </div>
+        <Switch checked={settings.physioSchritteZeigen} onChange={(v) => set({ physioSchritteZeigen: v })} label="Physio-Übungen im Abschluss anzeigen" />
+        <span className="small muted" style={{ lineHeight: 1.4 }}>Nervengleiten und McKenzie Press-up – nur, wenn dein Physio sie dir gezeigt hat.</span>
+      </section>
 
       <section className="card" style={{ paddingTop: 8, paddingBottom: 8 }}>
         {row('Wochenziel', 'So viele Einheiten pro Woche (Montag bis Sonntag).', 'wochenziel', 1, 7)}

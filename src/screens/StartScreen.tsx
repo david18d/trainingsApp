@@ -1,39 +1,65 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db } from '../db';
+import { db, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { Ring, painColors } from '../components/ui';
 import { dayKey, daysBetween, formatLong, weekStart } from '../logic/dates';
 import { computeStreak, jokerAvailable, nextUnit, sessionsInWeek } from '../logic/rules';
 import { shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
+import { fingerWarnung, phaseHint, resolveItem } from '../logic/phase';
+import { PHASE_NAME, type Exercise, type PainLog, type Session, type Settings, type Stats, type Unit, type WeekStatus } from '../types';
 
 export function StartScreen() {
-  const app = useApp();
   const today = dayKey();
   const data = useLiveQuery(async () => {
-    const [settings, stats, sessions, units, weeks, painToday, exercises] = await Promise.all([
-      db.settings.get('main'),
+    const [settings, stats, sessions, units, weeks, painToday, exercises, painLogs] = await Promise.all([
+      db.settings.get('main').then((s) => (s ? withDefaults(s) : undefined)),
       db.stats.get('main'),
       db.sessions.toArray(),
       db.units.toArray(),
       db.weekStatus.toArray(),
       db.painLogs.get(today),
-      db.exercises.toArray()
+      db.exercises.toArray(),
+      db.painLogs.toArray()
     ]);
-    return { settings, stats, sessions, units, weeks, painToday, exercises };
+    return { settings, stats, sessions, units, weeks, painToday, exercises, painLogs };
   }, [today]);
 
   if (!data || !data.settings) return <div className="screen" />;
-  const { settings, stats, sessions, units, weeks, painToday, exercises } = data;
+  return <StartContent {...data} settings={data.settings} today={today} />;
+}
+
+interface StartData {
+  settings: Settings;
+  stats: Stats | undefined;
+  sessions: Session[];
+  units: Unit[];
+  weeks: WeekStatus[];
+  painToday: PainLog | undefined;
+  exercises: Exercise[];
+  painLogs: PainLog[];
+}
+
+const HINT_KEY = 'backup-phasen-hinweis-weg';
+
+function StartContent({ settings, stats, sessions, units, weeks, painToday, exercises, painLogs, today }: StartData & { today: string }) {
+  const app = useApp();
+  const phase = settings.aktuellePhase;
+  const empfohlen = phaseHint(phase, painLogs, today);
+  const [hintWeg, setHintWeg] = useState(() => localStorage.getItem(HINT_KEY) === String(empfohlen));
 
   const thisWeek = sessionsInWeek(sessions, weekStart(today));
   const reached = thisWeek >= settings.wochenziel;
   const streak = computeStreak(weeks, reached);
   const beste = Math.max(stats?.besteSerie ?? 0, streak.beste);
   const joker = jokerAvailable(weeks, settings, today);
-  const next = nextUnit(units, sessions);
-  const activeCount = next ? next.items.filter((i) => !exercises.find((e) => e.id === i.exerciseId)?.pausiert).length : 0;
+  const next = nextUnit(units, sessions, phase);
+  const activeCount = next
+    ? next.items.map((i) => resolveItem(i, phase)).filter((v) => v && !exercises.find((e) => e.id === v.exerciseId)?.pausiert).length
+    : 0;
+  const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
   const restSuggested = painToday && painToday.stufe >= settings.schwelleRuhetag;
   const backupDue = settings.letztesBackup
     ? daysBetween(dayKey(new Date(settings.letztesBackup)), today) >= settings.backupErinnerungTage
@@ -108,6 +134,22 @@ export function StartScreen() {
         </section>
       )}
 
+      {empfohlen && !hintWeg && (
+        <section className="card stack" style={{ gap: 10, background: 'var(--green-soft)' }}>
+          <div className="row">
+            <Icon name="leaf" />
+            <h3>Starke Entwicklung!</h3>
+          </div>
+          <p style={{ fontSize: 15, lineHeight: 1.45 }}>
+            Deine Schmerzwerte sind seit {empfohlen === 2 ? '2 Wochen' : '4 Wochen'} niedrig. Besprich mit deinem Physio, ob du in Phase {empfohlen} ({PHASE_NAME[empfohlen]}) wechseln kannst.
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn small dark" onClick={() => app.push({ name: 'settings' })}>Zur Phase</button>
+            <button className="btn small ghost" onClick={() => { localStorage.setItem(HINT_KEY, String(empfohlen)); setHintWeg(true); }}>Später</button>
+          </div>
+        </section>
+      )}
+
       {next && (
         <section className="card stack" style={{ gap: 14 }}>
           <div className="row" style={{ gap: 14 }}>
@@ -117,9 +159,10 @@ export function StartScreen() {
             <div style={{ minWidth: 0 }}>
               <p className="small muted" style={{ fontWeight: 500 }}>Nächste Einheit</p>
               <p className="display" style={{ fontWeight: 700, fontSize: 20, marginTop: 2 }}>{next.name}</p>
-              <p className="small muted" style={{ marginTop: 2 }}>{activeCount} Übungen</p>
+              <p className="small muted" style={{ marginTop: 2 }}>{activeCount} {activeCount === 1 ? 'Übung' : 'Übungen'}{next.dauerMin ? ` · ca. ${next.dauerMin} Min.` : ''}</p>
             </div>
           </div>
+          {finger && <p className="notice warn">{finger}</p>}
           <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>
             Los geht’s <Icon name="arrow" size={20} stroke={2.5} />
           </button>
