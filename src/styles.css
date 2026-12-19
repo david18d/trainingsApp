@@ -28,7 +28,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; min-height: 100%; background: var(--cream); }
-body { overscroll-behavior-y: none; }
+/* Kein Runterziehen-zum-Aktualisieren (Chrome nutzt dafür das html-Element) */
+html, body { overscroll-behavior-y: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

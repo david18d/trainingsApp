@@ -23,12 +23,29 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'mehr', label: 'Mehr', icon: 'more' }
 ];
 
+const VIEW_KEY = 'backup-ansicht';
+
+function loadView(): { tab: Tab; stack: Route[] } | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null');
+    return v && typeof v.tab === 'string' && Array.isArray(v.stack) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function App({ initialCelebrations }: { initialCelebrations: Celebration[] }) {
-  const [tab, setTabState] = useState<Tab>('start');
+  // Nach einem Neuladen (z. B. Runterziehen) dort weitermachen, wo man war
+  const [tab, setTabState] = useState<Tab>(() => loadView()?.tab ?? 'start');
   const [stack, setStack] = useState<Route[]>(() => {
+    const view = loadView();
+    if (view) return view.stack;
     const draft = loadDraft();
     return draft ? [{ name: 'training', unitId: draft.unitId }] : [];
   });
+  useEffect(() => {
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify({ tab, stack }));
+  }, [tab, stack]);
   const [queue, setQueue] = useState<Celebration[]>(initialCelebrations);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
