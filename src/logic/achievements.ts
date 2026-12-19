@@ -1,0 +1,91 @@
+// Definitionen der Erfolge mit Fortschritt.
+
+export interface AchievementContext {
+  einheitenGesamt: number;
+  besteSerie: number;
+  tagebuchSerie: number;
+  schmerzfreieWoche: boolean;
+  wochenSeitStart: number;
+}
+
+export type IconName = 'star' | 'flame' | 'book' | 'leaf' | 'mountain' | 'trophy' | 'bolt';
+
+export interface AchievementDef {
+  id: string;
+  titel: string;
+  beschreibung: string;
+  icon: IconName;
+  /** null = wird durch ein Ereignis freigeschaltet, nicht durch Fortschritt */
+  progress: ((c: AchievementContext) => { current: number; target: number; label: string }) | null;
+}
+
+const einheiten = (n: number): AchievementDef => ({
+  id: `einheiten_${n}`,
+  titel: n === 1 ? 'Erste Einheit' : `${n} Einheiten`,
+  beschreibung: n === 1 ? 'Der wichtigste Schritt: angefangen!' : `${n} Trainingseinheiten absolviert.`,
+  icon: 'star',
+  progress: (c) => ({ current: Math.min(c.einheitenGesamt, n), target: n, label: `${Math.min(c.einheitenGesamt, n)}/${n} Einheiten` })
+});
+
+const serie = (n: number): AchievementDef => ({
+  id: `serie_${n}`,
+  titel: `${n} Wochen Serie`,
+  beschreibung: `${n} Wochen in Folge dein Wochenziel geschafft.`,
+  icon: 'flame',
+  progress: (c) => ({ current: Math.min(c.besteSerie, n), target: n, label: `${Math.min(c.besteSerie, n)}/${n} Wochen` })
+});
+
+const tagebuch = (n: number): AchievementDef => ({
+  id: `tagebuch_${n}`,
+  titel: `${n} Tage Tagebuch`,
+  beschreibung: `${n} Tage in Folge dein Schmerztagebuch geführt.`,
+  icon: 'book',
+  progress: (c) => ({ current: Math.min(c.tagebuchSerie, n), target: n, label: `${Math.min(c.tagebuchSerie, n)}/${n} Tage` })
+});
+
+export const COMEBACK_EINHEITEN = 100;
+export const COMEBACK_WOCHEN = 52;
+
+export const ACHIEVEMENTS: AchievementDef[] = [
+  einheiten(1),
+  einheiten(10),
+  einheiten(25),
+  einheiten(50),
+  einheiten(100),
+  ...[2, 4, 8, 12, 26, 52].map(serie),
+  tagebuch(7),
+  tagebuch(30),
+  {
+    id: 'schmerzfreie_woche',
+    titel: 'Schmerzfreie Woche',
+    beschreibung: 'Eine ganze Woche mit Schmerzwerten von höchstens 2 (mind. 5 Einträge).',
+    icon: 'leaf',
+    progress: (c) => ({ current: c.schmerzfreieWoche ? 1 : 0, target: 1, label: 'noch nicht' })
+  },
+  {
+    id: 'neue_beste_serie',
+    titel: 'Neuer Serien-Rekord',
+    beschreibung: 'Deine bisher beste Serie übertroffen.',
+    icon: 'trophy',
+    progress: null
+  },
+  {
+    id: 'bereit_bouldern',
+    titel: 'Bereit fürs Bouldern',
+    beschreibung: `${COMEBACK_EINHEITEN} Einheiten und ${COMEBACK_WOCHEN} Wochen drangeblieben. Die Wand wartet!`,
+    icon: 'mountain',
+    progress: (c) => {
+      const e = Math.min(c.einheitenGesamt, COMEBACK_EINHEITEN);
+      const w = Math.min(c.wochenSeitStart, COMEBACK_WOCHEN);
+      return {
+        current: Math.min(e / COMEBACK_EINHEITEN, w / COMEBACK_WOCHEN) * 100,
+        target: 100,
+        label: `${e}/${COMEBACK_EINHEITEN} Einheiten · Woche ${w}/${COMEBACK_WOCHEN}`
+      };
+    }
+  }
+];
+
+export function pbAchievementId(exerciseId: string): string {
+  return `pb_${exerciseId}`;
+}

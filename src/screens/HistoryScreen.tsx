@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db';
+import { Icon } from '../components/Icon';
+import { LineChart, painColors } from '../components/ui';
+import type { WochenStatusArt } from '../types';
+import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
+import { entryScore, sessionDay } from '../logic/rules';
+
+const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string; bg: string; fg: string }> = {
+  erreicht: { label: 'Ziel erreicht', icon: 'check', bg: '#E2550B', fg: '#FFFFFF' },
+  schmerzwoche: { label: 'Schutzwoche – Serie bleibt', icon: 'shield', bg: '#DDEBDD', fg: '#2F6B32' },
+  joker: { label: 'Joker – Serie bleibt', icon: 'joker', bg: '#FFE3CC', fg: '#9A3412' },
+  verpasst: { label: 'Neuer Anlauf', icon: 'restart', bg: '#F1E8DF', fg: '#75624F' },
+  laufend: { label: 'Diese Woche', icon: 'flame', bg: '#FFF0E3', fg: '#C2410C' }
+};
+
+export function HistoryScreen() {
+  const [range, setRange] = useState<30 | 90>(30);
+  const [exId, setExId] = useState<string>('');
+  const data = useLiveQuery(async () => {
+    const [sessions, painLogs, weeks, units, exercises] = await Promise.all([
+      db.sessions.orderBy('datum').toArray(),
+      db.painLogs.orderBy('datum').toArray(),
+      db.weekStatus.toArray(),
+      db.units.toArray(),
+      db.exercises.toArray()
+    ]);
+    return { sessions, painLogs, weeks, units, exercises };
+  }, []);
+  if (!data) return <div className="screen" />;
+  const { sessions, painLogs, weeks, units, exercises } = data;
+  const today = dayKey();
+
+  const from = addDays(today, -range + 1);
+  const painPoints = painLogs.filter((p) => p.datum >= from).map((p) => ({ label: formatShort(p.datum), value: p.stufe, color: painColors(p.stufe).solid }));
+
+  const trained = exercises.filter((e) => sessions.some((s) => s.eintraege.some((x) => x.exerciseId === e.id)));
+  const selected = trained.find((e) => e.id === exId) ?? trained[0];
+  const exPoints = selected
+    ? sessions.flatMap((s) => {
+        const entry = s.eintraege.find((x) => x.exerciseId === selected.id);
+        if (!entry) return [];
+        const score = entryScore(entry, selected.messart);
+        const value = selected.messart === 'gewicht_wdh' ? Math.floor(score / 1000) : score;
+        return [{ label: formatShort(sessionDay(s)), value }];
+      })
+    : [];
+  const exUnit = selected?.messart === 'zeit' ? 'Sekunden (längster Satz)' : selected?.messart === 'wdh' ? 'Wiederholungen (bester Satz)' : 'kg (schwerster Satz)';
+
+  // Wochenliste: laufende Woche + bewertete Wochen, neueste zuerst
+  const current = weekStart(today);
+  const weekKeys = [current, ...weeks.map((w) => w.wocheStart).sort().reverse()].filter((w, i, a) => a.indexOf(w) === i);
+
+  return (
+    <div className="screen">
+      <h1>Verlauf</h1>
+
+      <section className="card stack">
+        <div className="spread">
+          <h2>Schmerzverlauf</h2>
+          <div className="row" style={{ gap: 6 }}>
+            {([30, 90] as const).map((r) => (
+              <button key={r} className="chip" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={range === r} onClick={() => setRange(r)}>{r} Tage</button>
+            ))}
+          </div>
+        </div>
+        <LineChart points={painPoints} max={10} emptyText="Noch keine Einträge in diesem Zeitraum." color="#B9A796" />
+      </section>
+
+      <section className="card stack">
+        <h2>Fortschritt pro Übung</h2>
+        {trained.length === 0 ? (
+          <p className="muted">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>
+        ) : (
+          <>
+            <select className="input" aria-label="Übung auswählen" value={selected?.id} onChange={(e) => setExId(e.target.value)}>
+              {trained.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+            <p className="small muted">{exUnit}</p>
+            <LineChart points={exPoints} emptyText="Noch keine Werte." />
+          </>
+        )}
+      </section>
+
+      <section className="stack">
+        <h2>Wochen</h2>
+        {sessions.length === 0 && <p className="muted">Hier erscheinen deine Trainings, Woche für Woche.</p>}
+        {sessions.length > 0 && weekKeys.map((w) => {
+          const st = w === current ? 'laufend' : weeks.find((x) => x.wocheStart === w)?.status ?? 'verpasst';
+          const s = STATUS[st];
+          const inWeek = sessions.filter((x) => weekStart(sessionDay(x)) === w).reverse();
+          return (
+            <div key={w} className="card tight stack" style={{ gap: 10 }}>
+              <div className="row">
+                <span className="week-dot" style={{ background: s.bg, color: s.fg }}><Icon name={s.icon} size={18} stroke={2.4} /></span>
+                <div style={{ flex: 1 }}>
+                  <p style={{ fontWeight: 700 }}>{formatShort(w)} – {formatShort(addDays(w, 6))}</p>
+                  <p className="small muted">{s.label} · {inWeek.length} {inWeek.length === 1 ? 'Einheit' : 'Einheiten'}</p>
+                </div>
+              </div>
+              {inWeek.map((x) => (
+                <div key={x.id} className="spread small" style={{ paddingLeft: 48 }}>
+                  <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? 'Einheit'}</span>
+                  <span className="muted">{formatDuration(x.dauer)} Min.</span>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
