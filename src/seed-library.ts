@@ -2,7 +2,8 @@
 // Zusammengestellt aus gängigen Physio-Übungen für den unteren Rücken (u. a. McGill)
 // und klettertypischem Kraft-, Finger- und Ausgleichstraining (u. a. Lattice Training).
 // Bewusst weggelassen: Übungen mit starker Wirbelsäulenbeugung unter Last (Sit-ups, Crunches,
-// Russian Twists), schweres Kreuzheben, Sprünge, Campus-Board und exzentrisch betonte Übungen.
+// Russian Twists), Sprünge, Campus-Board und exzentrisch betonte Übungen.
+// Kreuzheben-Varianten sind enthalten, mit Hinweis auf Abstimmung mit Physio.
 // Die IDs nicht ändern, sonst gehen Verknüpfungen zum Verlauf verloren.
 
 import type { ParamDef } from './types';
@@ -302,6 +303,192 @@ export const LIBRARY_EXERCISES: SeedExercise[] = [
   {
     id: 'tuck_front_lever', name: 'Tuck Front Lever', kategorie: 'bouldern', messart: 'zeit',
     beschreibung: `Fortgeschritten. Im Hang Knie zur Brust, Rücken waagerecht, Arme gestreckt nach unten drücken. Nur wenn der Rücken stabil ist. ${ABSTEIGEN}`
+  },
+
+  // ── Gesundheit: Kraft für den unteren Rücken ───────────────
+  // Rücken, die Last gewohnt sind, sind belastbarer. Mit leichten Varianten beginnen,
+  // langsam steigern und schwere Varianten mit Physio abstimmen.
+  {
+    id: 'band_pull_through', name: 'Pull-Through mit Band', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Band hinter dir tief befestigen, zwischen den Beinen greifen. Aus der Hüfte nach vorn beugen und durch Po-Anspannen aufrichten. Sanfter Einstieg ins Hüftbeugen mit Widerstand.',
+    parameter: [katalog('band')]
+  },
+  {
+    id: 'kb_deadlift', name: 'Kettlebell-Kreuzheben', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `Kettlebell zwischen den Füßen, aus der Hüfte beugen, Rücken neutral, Kettlebell nah am Körper hochziehen. Leicht anfangen, gern von einer Erhöhung. ${BRACING} Mit Physio abstimmen.`,
+    parameter: [katalog('hoehe')]
+  },
+  {
+    id: 'rdl_kurzhantel', name: 'Rumänisches Kreuzheben mit Kurzhanteln', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `Hanteln vor den Oberschenkeln, Knie leicht gebeugt. Hüfte nach hinten schieben, bis die Rückseite der Beine zieht, dann aufrichten. Rücken bleibt gerade. ${BRACING}`
+  },
+  {
+    id: 'rdl_einbeinig_kh', name: 'Einbeiniges Kreuzheben mit Kurzhantel', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: 'Hantel in der Hand gegenüber dem Standbein. Wie eine Wippe nach vorn neigen, Becken bleibt waagerecht. Gern mit Halt an der Wand.'
+  },
+  {
+    id: 'rack_pull', name: 'Kreuzheben von Erhöhung (Rack Pull)', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `Langhantel oder Trap Bar startet auf Kniehöhe (Blöcke, Rack). Kürzerer Weg, weniger Belastung als vom Boden. ${BRACING} Mit Physio abstimmen.`,
+    parameter: [katalog('hoehe')]
+  },
+  {
+    id: 'trap_bar_deadlift', name: 'Kreuzheben mit Trap Bar', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `In der Sechskant-Stange stehen, Griffe seitlich. Mit neutralem Rücken aus den Beinen hochdrücken. Rückenfreundlichste Kreuzheben-Variante. ${BRACING} Erst nach Freigabe durch Physio.`
+  },
+  {
+    id: 'kreuzheben_langhantel', name: 'Kreuzheben mit Langhantel', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `Klassisches Kreuzheben vom Boden. Stange nah am Schienbein, Rücken neutral, Druck aus den Beinen. Technik zuerst, Gewicht später. Nie mit rundem Rücken. Erst nach Freigabe durch Physio.`
+  },
+  {
+    id: 'kb_swing', name: 'Kettlebell Swing', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: 'Schwungvolles Hüftbeugen: Kettlebell zwischen den Beinen nach hinten, durch kräftiges Hüftstrecken nach vorn bis Brusthöhe. Kommt aus der Hüfte, nicht aus dem Rücken. Erst wenn Kreuzheben sicher sitzt.'
+  },
+  {
+    id: 'rueckenstrecker_45', name: 'Rückenstrecker am 45°-Gerät', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Hüfte am Polster, Rücken bleibt neutral – die Bewegung kommt aus der Hüfte, nicht durch Einrollen. Oben nicht ins Hohlkreuz. Mit Physio abstimmen.',
+    parameter: [katalog('gewicht')]
+  },
+  {
+    id: 'farmers_walk', name: "Farmer's Walk", kategorie: 'beide', messart: 'zeit',
+    beschreibung: `Schwere Hanteln oder Kettlebells in beiden Händen, aufrecht und ruhig gehen. Schultern unten. Kräftigt Rumpf und Griff. Gewichte von einer Erhöhung aufnehmen. ${BRACING}`,
+    parameter: [katalog('gewicht')]
+  },
+  {
+    id: 'goblet_carry', name: 'Goblet Carry', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: `Kettlebell vor der Brust halten und aufrecht gehen. Nicht nach hinten lehnen. ${BRACING}`,
+    parameter: [katalog('gewicht')]
+  },
+  {
+    id: 'goblet_squat', name: 'Goblet Squat', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: `Kettlebell vor der Brust, so tief in die Hocke wie der Rücken gerade bleibt. Knie folgen den Zehen. ${BRACING}`
+  },
+  {
+    id: 'bulgarian_split_squat', name: 'Bulgarian Split Squat', kategorie: 'gesundheit', messart: 'gewicht_wdh',
+    beschreibung: 'Hinterer Fuß auf einer Bank, vorderes Bein beugen, bis das hintere Knie fast den Boden berührt. Oberkörper aufrecht. Gern mit Halt.'
+  },
+  {
+    id: 'step_down', name: 'Step-down vom Kasten', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Auf einem Kasten stehen, ein Bein langsam nach unten tippen und wieder hochkommen. Knie bleibt über dem Fuß, Becken waagerecht.',
+    parameter: [katalog('hoehe')]
+  },
+  {
+    id: 'ausfallschritt_seitlich', name: 'Seitlicher Ausfallschritt', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Großer Schritt zur Seite, in dieses Bein setzen, anderes Bein bleibt gestreckt. Oberkörper aufrecht. Gut für Hüfte und Adduktoren.'
+  },
+  {
+    id: 'glute_bridge_halten', name: 'Glute Bridge halten', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: 'Becken in die Brücke heben und oben halten. Po anspannen, kein Hohlkreuz.'
+  },
+
+  // ── Gesundheit: Rumpf, mehr ─────────────────────────────────
+  {
+    id: 'side_plank_wand', name: 'Seitstütz an der Wand (stehend)', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: 'Seitlich zur Wand stehen, Unterarm an der Wand, Füße etwas weg. Körper gerade halten. Sanfter Einstieg in den Seitstütz.'
+  },
+  {
+    id: 'dead_bug_gewicht', name: 'Dead Bug mit Gewicht', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: `Wie Dead Bug, dabei eine leichte Hantel oder Kettlebell mit gestreckten Armen über der Brust halten. Unterer Rücken bleibt am Boden. ${BRACING}`,
+    parameter: [katalog('gewicht')]
+  },
+  {
+    id: 'holzhacker_halbknie', name: 'Holzhacker im Halbkniestand', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: `Halbkniestand, Band schräg oben befestigt. Band diagonal vor dem Körper nach unten ziehen, Rumpf bleibt stabil und dreht nicht mit. ${BRACING}`,
+    parameter: [katalog('band')]
+  },
+  {
+    id: 'stir_the_pot', name: 'Stir the Pot (Plank auf Ball)', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: `Unterarme auf einem Gymnastikball, Körper im Plank. Mit den Unterarmen kleine Kreise rühren, Rumpf bleibt ruhig. ${BRACING}`
+  },
+  {
+    id: 'rollout_knie', name: 'Rollout auf Knien', kategorie: 'beide', messart: 'wdh',
+    beschreibung: `Kniend mit Bauchroller oder Ball nach vorn rollen, nur so weit wie kein Hohlkreuz entsteht, zurück. Starke Rumpfspannung fürs Klettern. ${BRACING}`
+  },
+
+  // ── Gesundheit: Ausdauer & Mobilität, mehr ─────────────────
+  {
+    id: 'schwimmen', name: 'Schwimmen (Rücken oder Kraul)', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: 'Ruhig schwimmen. Brustschwimmen mit Kopf über Wasser eher meiden (Hohlkreuz). Zeit in Sekunden.'
+  },
+  {
+    id: 'radfahren', name: 'Radfahren oder Ergometer', kategorie: 'gesundheit', messart: 'zeit',
+    beschreibung: 'Locker treten, aufrechte Sitzposition. Zeit in Sekunden.'
+  },
+  {
+    id: 'thread_the_needle', name: 'Thread the Needle (BWS-Rotation)', kategorie: 'gesundheit', messart: 'wdh',
+    beschreibung: 'Vierfüßlerstand, einen Arm unter dem Körper durchfädeln, dann nach oben aufdrehen. Bewegung aus dem oberen Rücken, Becken bleibt ruhig.'
+  },
+  {
+    id: 'echse', name: 'Echsen-Dehnung (Lizard)', kategorie: 'beide', messart: 'zeit',
+    beschreibung: 'Tiefer Ausfallschritt, beide Hände innen neben dem vorderen Fuß. Hüfte sinken lassen. Öffnet Hüfte für hohe Tritte.'
+  },
+  {
+    id: 'taube', name: 'Taube (Hüftdehnung)', kategorie: 'beide', messart: 'zeit',
+    beschreibung: 'Vorderes Bein angewinkelt vor dem Körper, hinteres gestreckt. Oberkörper aufrecht oder auf die Unterarme. Gern mit Kissen unter der Hüfte.'
+  },
+  {
+    id: 'schulter_dislocates', name: 'Schulterkreisen mit Band', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Band weit greifen, mit gestreckten Armen langsam über den Kopf nach hinten und zurück führen. Kein Hohlkreuz.',
+    parameter: [katalog('band')]
+  },
+
+  // ── Ausgleich: Drücken & Schulter, mehr ─────────────────────
+  {
+    id: 'wand_liegestuetz', name: 'Liegestütz an der Wand', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Hände an der Wand, Körper gerade, Brust zur Wand und zurück. Sanftester Einstieg ins Drücken.'
+  },
+  {
+    id: 'pike_push_up', name: 'Pike Push-up', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Po hoch (umgekehrtes V), Kopf zwischen den Händen Richtung Boden senken und hochdrücken. Kräftigt die Schultern als Ausgleich zum Ziehen.'
+  },
+  {
+    id: 'dips_barren', name: 'Dips am Barren', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Am Barren stützen, nur so tief, wie die Schultern sich gut anfühlen. Schultern unten, Oberkörper leicht nach vorn. Mit Band erleichtern möglich.',
+    parameter: [katalog('gewicht')]
+  },
+  {
+    id: 'kb_bottom_up_press', name: 'Bottom-up Press mit Kettlebell', kategorie: 'beide', messart: 'gewicht_wdh',
+    beschreibung: 'Kettlebell kopfüber (Boden nach oben) halten und kontrolliert über den Kopf drücken. Trainiert Schulterstabilität und Griff. Leicht anfangen.'
+  },
+  {
+    id: 'reverse_fly', name: 'Reverse Fly auf der Schrägbank', kategorie: 'beide', messart: 'gewicht_wdh',
+    beschreibung: 'Brust auf einer schrägen Bank, leichte Hanteln mit fast gestreckten Armen seitlich anheben. Schulterblätter zusammen. Für den oberen Rücken.'
+  },
+
+  // ── Bouldern: mehr Zug & Finger ─────────────────────────────
+  {
+    id: 'klimmzug_gewicht', name: 'Klimmzug mit Zusatzgewicht', kategorie: 'bouldern', messart: 'gewicht_wdh',
+    beschreibung: `Mit Gewichtsweste oder Gurt. Wenige saubere Wiederholungen, lange Pausen. ${ABSTEIGEN}`
+  },
+  {
+    id: 'typewriter', name: 'Typewriter Pull-ups', kategorie: 'bouldern', messart: 'wdh',
+    beschreibung: `Weit greifen, hochziehen und oben seitlich von einer Hand zur anderen verschieben. Sehr anspruchsvoll, gut für einarmige Kraft. ${ABSTEIGEN}`
+  },
+  {
+    id: 'archer_pullup', name: 'Archer Pull-ups', kategorie: 'bouldern', messart: 'wdh',
+    beschreibung: `Weiter Griff, zu einer Seite hochziehen, der andere Arm bleibt fast gestreckt. Vorstufe zum einarmigen Klimmzug. ${ABSTEIGEN}`
+  },
+  {
+    id: 'einarmig_haengen', name: 'Einarmiges Hängen mit Entlastung', kategorie: 'bouldern', messart: 'zeit',
+    beschreibung: `An einer Hand hängen, andere Hand hält eine Bandschlaufe oder Füße entlasten. Schulter aktiv. ${ABSTEIGEN}`,
+    parameter: [katalog('entlastung'), katalog('griff')]
+  },
+  {
+    id: 'pinch_haengen', name: 'Pinch-Hängen am Hangboard', kategorie: 'bouldern', messart: 'zeit',
+    beschreibung: `An Zangengriffen hängen, Füße gern entlastet. Daumen drückt aktiv dagegen. ${ABSTEIGEN}`,
+    parameter: [breite, katalog('entlastung')]
+  },
+  {
+    id: 'einarmig_block', name: 'Einarmiges Heben am Block', kategorie: 'bouldern', messart: 'zeit',
+    beschreibung: 'Griffblock mit Gewicht einarmig seitlich neben dem Körper anheben und halten, aufrecht stehen. Block auf einer Erhöhung abstellen.',
+    parameter: [katalog('gewicht'), katalog('leiste'), katalog('griff')]
+  },
+  {
+    id: 'wrist_curl', name: 'Handgelenk-Curl (Beuger)', kategorie: 'beide', messart: 'gewicht_wdh',
+    beschreibung: 'Unterarm auf dem Oberschenkel, Handfläche nach oben, Handgelenk mit leichter Hantel heben und senken.'
+  },
+  {
+    id: 'scapula_dips', name: 'Scapula Dips', kategorie: 'beide', messart: 'wdh',
+    beschreibung: 'Im Stütz am Barren mit gestreckten Armen nur die Schultern senken und hochdrücken. Für stabile Schulterblätter beim Mantlen.'
   },
 
   // ── Bouldern: an der Wand ──────────────────────────────────

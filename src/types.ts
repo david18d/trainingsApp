@@ -1,5 +1,7 @@
 /** Punkte-Kategorie einer Übung: Gesundheit, Bouldern oder beides (je halb) */
 export type Kategorie = 'gesundheit' | 'bouldern' | 'beide';
+/** 1 = sehr sanft … 5 = sehr anstrengend */
+export type Intensitaet = 1 | 2 | 3 | 4 | 5;
 export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'routen';
 export type AbschlussId = 'C1' | 'C2';
 export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
@@ -34,6 +36,9 @@ export interface Exercise {
   parameter?: ParamDef[];
   /** Kategorie einer Vorlage selbst geändert – nicht mehr aus den Vorlagen überschreiben */
   kategorieGeaendert?: boolean;
+  intensitaet?: Intensitaet;
+  /** Intensität einer Vorlage selbst geändert */
+  intensitaetGeaendert?: boolean;
 }
 
 /** Eine Übung in einem Training, mit Vorgaben. */
@@ -174,4 +179,12 @@ export const MESSART_NAME: Record<Messart, string> = {
   zeit: 'Haltezeit',
   gewicht_wdh: 'Gewicht + Wiederholungen',
   routen: 'Routen'
+};
+
+export const INTENSITAET_NAME: Record<Intensitaet, string> = {
+  1: 'sehr sanft',
+  2: 'leicht',
+  3: 'mittel',
+  4: 'anstrengend',
+  5: 'sehr anstrengend'
 };

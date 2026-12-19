@@ -79,6 +79,7 @@ export async function ensureSeed(): Promise<void> {
           name: e.name,
           beschreibung: e.beschreibung,
           kategorie: existing.kategorieGeaendert ? existing.kategorie : e.kategorie,
+          intensitaet: existing.intensitaetGeaendert ? existing.intensitaet : e.intensitaet,
           messart: e.messart,
           parameter: existing.parameter ?? e.parameter
         });

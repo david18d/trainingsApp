@@ -5,12 +5,19 @@ import { fingerWarnung, zielText } from './plan';
 import { nextUnit, schmerzarmeWochen } from './rules';
 import { berechnePunkte, levelInfo, levelSchwelle, sessionPunkte } from './points';
 import { SEED_EXERCISES, SEED_UNITS } from '../seed';
+import { SEED_INTENSITAET } from '../seed-intensitaet';
 
 describe('Vorlagen', () => {
   it('alle Übungen der Trainings existieren, IDs sind eindeutig', () => {
     const ids = SEED_EXERCISES.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const u of SEED_UNITS) for (const it of u.items) expect(ids, `${u.id} ${it.exerciseId}`).toContain(it.exerciseId);
+  });
+  it('jede Übung hat eine eigene Intensität 1–5', () => {
+    const ids = SEED_EXERCISES.map((e) => e.id);
+    expect(ids.filter((id) => !(id in SEED_INTENSITAET))).toEqual([]);
+    expect(Object.keys(SEED_INTENSITAET).filter((id) => !ids.includes(id))).toEqual([]);
+    expect(SEED_EXERCISES.every((e) => e.intensitaet && e.intensitaet >= 1 && e.intensitaet <= 5)).toBe(true);
   });
   it('keine Negativ-Klimmzüge mehr', () => {
     expect(SEED_EXERCISES.some((e) => e.id === 'negativ_klimmzug')).toBe(false);

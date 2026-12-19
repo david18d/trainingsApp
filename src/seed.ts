@@ -5,6 +5,7 @@
 
 import type { AbschlussId, Exercise, Unit, UnitItem } from './types';
 import { LIBRARY_EXERCISES } from './seed-library';
+import { SEED_INTENSITAET } from './seed-intensitaet';
 import { katalog } from './logic/params';
 
 export type SeedExercise = Omit<Exercise, 'vordefiniert' | 'pausiert' | 'pausiertGrund'>;
@@ -163,7 +164,7 @@ const PLAN_EXERCISES: SeedExercise[] = [
   }
 ];
 
-export const SEED_EXERCISES: SeedExercise[] = [...PLAN_EXERCISES, ...LIBRARY_EXERCISES];
+export const SEED_EXERCISES: SeedExercise[] = [...PLAN_EXERCISES, ...LIBRARY_EXERCISES].map((e) => ({ ...e, intensitaet: SEED_INTENSITAET[e.id] ?? 3 }));
 
 const halten = (wdh: number, sek: number, pause = 5): Partial<UnitItem> => ({ zielWdh: wdh, halteSekunden: sek, pauseSekunden: pause });
 

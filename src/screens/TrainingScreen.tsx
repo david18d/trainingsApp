@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
+import { IntensitaetBalken } from '../components/Intensitaet';
 import { NumField, PainSlider, Ring } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
@@ -348,7 +349,10 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       </div>
 
       <div>
-        <span className="tag">{KATEGORIE_NAME[ex.kategorie]}</span>
+        <span className="row" style={{ gap: 10 }}>
+          <span className="tag">{KATEGORIE_NAME[ex.kategorie]}</span>
+          <IntensitaetBalken wert={ex.intensitaet} text />
+        </span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
         <details style={{ marginTop: 6 }}>
@@ -551,7 +555,10 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
               return (
                 <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5 }}>
                   <span style={{ fontWeight: 700, fontSize: 17 }}>{ex?.name ?? 'Unbekannte Übung'}{ex?.pausiert ? ' · pausiert' : ''}</span>
-                  <span className="small muted">{zielText(v, ex)}{ex ? ` · ${KATEGORIE_NAME[ex.kategorie]}` : ''}</span>
+                  <span className="row small muted" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    {zielText(v, ex)}{ex ? ` · ${KATEGORIE_NAME[ex.kategorie]}` : ''}
+                    {ex && <IntensitaetBalken wert={ex.intensitaet} />}
+                  </span>
                 </div>
               );
             })}

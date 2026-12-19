@@ -6,6 +6,7 @@ import { zielText } from '../logic/plan';
 import { berechnePunkte } from '../logic/points';
 import { ExerciseList } from '../components/ExerciseList';
 import { PunkteChips } from '../components/Punkte';
+import { IntensitaetBalken } from '../components/Intensitaet';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
 import { KATEGORIE_NAME, type Exercise, type Unit, type UnitItem } from '../types';
@@ -121,7 +122,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
               <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <div style={{ minWidth: 0 }}>
                   <h3>{ex?.name ?? 'Unbekannte Übung'}</h3>
-                  <p className="small muted" style={{ marginTop: 2 }}>{ex ? KATEGORIE_NAME[ex.kategorie] : ''} · {zielText(item, ex)}</p>
+                  <p className="row small muted" style={{ marginTop: 2, gap: 8, flexWrap: 'wrap' }}>{ex ? KATEGORIE_NAME[ex.kategorie] : ''} · {zielText(item, ex)} {ex && <IntensitaetBalken wert={ex.intensitaet} />}</p>
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   <button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>

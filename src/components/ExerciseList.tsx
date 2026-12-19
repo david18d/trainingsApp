@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Icon } from './Icon';
 import { KategorieChips } from './Punkte';
-import { KATEGORIE_NAME, type Exercise, type Kategorie } from '../types';
+import { IntensitaetBalken } from './Intensitaet';
+import { KATEGORIE_NAME, type Exercise, type Intensitaet, type Kategorie } from '../types';
 
 const FILTER: (Kategorie | 'alle')[] = ['alle', 'gesundheit', 'bouldern', 'beide'];
 
@@ -16,9 +17,11 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
 }) {
   const [q, setQ] = useState('');
   const [k, setK] = useState<Kategorie | 'alle'>('alle');
+  const [maxI, setMaxI] = useState<Intensitaet>(5);
   const words = norm(q).split(/\s+/).filter(Boolean);
   const list = exercises
     .filter((e) => k === 'alle' || e.kategorie === k)
+    .filter((e) => (e.intensitaet ?? 3) <= maxI)
     .filter((e) => words.every((w) => norm(`${e.name} ${e.beschreibung}`).includes(w)))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
@@ -35,6 +38,13 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
           </button>
         ))}
       </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <span className="small muted" style={{ marginRight: 2 }}>Intensität bis</span>
+        {([1, 2, 3, 4, 5] as Intensitaet[]).map((i) => (
+          <button key={i} className="chip" style={{ minHeight: 36, minWidth: 40, padding: '0 10px', fontSize: 13 }} aria-pressed={maxI === i}
+            aria-label={`Intensität bis ${i}`} onClick={() => setMaxI(i)}>{i}</button>
+        ))}
+      </div>
       <span className="small muted">{list.length} {list.length === 1 ? 'Übung' : 'Übungen'}</span>
       {list.map((e) => (
         <button key={e.id} className="link-row" style={{ opacity: e.pausiert ? 0.6 : 1, minHeight: 56 }} onClick={() => onPick(e)}>
@@ -42,6 +52,7 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
             <span style={{ display: 'block' }}>{e.name}</span>
             <span className="row" style={{ gap: 6, marginTop: 3, flexWrap: 'wrap' }}>
               <KategorieChips kategorie={e.kategorie} />
+              <IntensitaetBalken wert={e.intensitaet} />
               {hint && <span className="small muted" style={{ fontWeight: 500 }}>{hint(e)}</span>}
             </span>
           </span>

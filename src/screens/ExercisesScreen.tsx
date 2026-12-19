@@ -4,6 +4,7 @@ import { useApp } from '../app-context';
 import { db, newId } from '../db';
 import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
+import { IntensitaetWahl } from '../components/Intensitaet';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { KATEGORIE_NAME, MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
@@ -56,7 +57,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   useEffect(() => {
     if (existing === undefined || form) return;
-    const base = existing ?? { id: newId(), name: '', kategorie: 'gesundheit' as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
+    const base = existing ?? { id: newId(), name: '', kategorie: 'gesundheit' as const, intensitaet: 3 as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
     setForm({ ...base, parameter: paramsOf(base) });
   }, [existing, form]);
 
@@ -69,7 +70,8 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   const save = async () => {
     if (!form.name.trim()) return;
-    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert });
+    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert,
+      intensitaet: form.intensitaet, intensitaetGeaendert: existing?.intensitaet !== form.intensitaet || existing?.intensitaetGeaendert });
     else await db.exercises.put({ ...form, name: form.name.trim() });
     app.pop();
   };
@@ -93,6 +95,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
           <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
+          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
         </>
       ) : (
         <>
@@ -101,6 +104,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Katze-Kuh" />
           </div>
           <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
+          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
           <div className="field">
             <span className="label">Was wird hauptsächlich gezählt?</span>
             <div className="stack" style={{ gap: 6 }}>
