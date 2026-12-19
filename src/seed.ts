@@ -249,6 +249,8 @@ export const ABSCHLUSS: Record<AbschlussId, { name: string; schritte: AbschlussS
 export const GRUNDREGELN = [
   'Bauch leicht anspannen (Bracing), nicht einziehen.',
   'Zieht der Schmerz weiter ins Bein: Übung sofort abbrechen. Zieht er sich Richtung Rücken zurück, ist das gut.',
-  'Leichter Schmerz ist okay, wenn er innerhalb von 24 h wieder auf das Ausgangsniveau zurückgeht.',
-  'Nie vom Gerät springen – auf Kasten oder Hocker absteigen.'
+  'Leichter Schmerz ist okay, wenn er innerhalb von 24 h wieder auf das Ausgangsniveau zurückgeht.'
 ];
+
+/** Nur bei Trainings ohne Klettern (Routen/Boulder) anzeigen. */
+export const REGEL_ABSTEIGEN = 'Nach Hänge-Übungen (Stange, Hangboard, Ringe) nie runterspringen – auf einen Kasten oder Hocker absteigen.';

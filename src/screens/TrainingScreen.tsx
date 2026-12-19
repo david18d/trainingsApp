@@ -8,7 +8,7 @@ import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, zielText } from '../logic/plan';
 import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
-import { ABSCHLUSS, GRUNDREGELN } from '../seed';
+import { ABSCHLUSS, GRUNDREGELN, REGEL_ABSTEIGEN } from '../seed';
 import {
   KATEGORIE_NAME,
   type Exercise, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
@@ -560,7 +560,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
           <details className="card" style={{ padding: '12px 16px' }}>
             <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Grundregeln</summary>
             <ul className="stack" style={{ gap: 8, paddingLeft: 18, marginTop: 8, fontSize: 15, lineHeight: 1.45 }}>
-              {GRUNDREGELN.map((r) => <li key={r}>{r}</li>)}
+              {[...GRUNDREGELN, ...(unit.items.some((i) => exById(i.exerciseId)?.messart === 'routen') ? [] : [REGEL_ABSTEIGEN])].map((r) => <li key={r}>{r}</li>)}
             </ul>
           </details>
 
