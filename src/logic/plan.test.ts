@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import type { Exercise, PainLog, Session, Unit } from '../types';
+import { addDays } from './dates';
+import { fingerWarnung, zielText } from './plan';
+import { nextUnit, schmerzarmeWochen } from './rules';
+import { berechnePunkte, levelInfo, levelSchwelle, sessionPunkte } from './points';
+import { SEED_EXERCISES, SEED_UNITS } from '../seed';
+
+describe('Vorlagen', () => {
+  it('alle Übungen der Trainings existieren, IDs sind eindeutig', () => {
+    const ids = SEED_EXERCISES.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const u of SEED_UNITS) for (const it of u.items) expect(ids, `${u.id} ${it.exerciseId}`).toContain(it.exerciseId);
+  });
+  it('keine Negativ-Klimmzüge mehr', () => {
+    expect(SEED_EXERCISES.some((e) => e.id === 'negativ_klimmzug')).toBe(false);
+  });
+  it('fünf Trainings, alle ohne Freischaltung', () => {
+    expect(SEED_UNITS.map((u) => u.id)).toEqual(['unit_a', 'unit_b', 'unit_c', 'unit_d', 'unit_e']);
+  });
+});
+
+describe('Punkte', () => {
+  const ex = (id: string, kategorie: Exercise['kategorie']) => ({ id, kategorie }) as Exercise;
+  const exercises = [ex('g', 'gesundheit'), ex('b', 'bouldern'), ex('x', 'beide')];
+  const e = (exerciseId: string, n: number) => ({ exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})) });
+  it('1 Punkt pro Satz, „beide“ halb/halb', () => {
+    expect(berechnePunkte([e('g', 4), e('b', 3), e('x', 4)], exercises)).toEqual({ gesundheit: 6, bouldern: 5 });
+  });
+  it('gespeicherte Punkte haben Vorrang', () => {
+    const s = { punkte: { gesundheit: 1, bouldern: 2 }, eintraege: [e('g', 4)] } as unknown as Session;
+    expect(sessionPunkte(s, exercises)).toEqual({ gesundheit: 1, bouldern: 2 });
+  });
+  it('Level-Schwellen', () => {
+    expect([1, 2, 3, 4, 5].map(levelSchwelle)).toEqual([0, 25, 75, 150, 250]);
+    expect(levelInfo(0).level).toBe(1);
+    expect(levelInfo(24.5).level).toBe(1);
+    expect(levelInfo(25).level).toBe(2);
+    expect(levelInfo(80)).toEqual({ level: 3, imLevel: 5, spanne: 75, bisNaechstes: 70 });
+  });
+});
+
+const logs = (from: string, tage: number, stufe: number): PainLog[] =>
+  Array.from({ length: tage }, (_, i) => ({ datum: addDays(from, i), stufe }) as PainLog);
+
+describe('schmerzarmeWochen', () => {
+  const today = '2026-03-25'; // Mittwoch; letzte volle Woche beginnt am 16.03.
+  it('zählt volle Wochen in Folge mit Schmerz ≤ 2', () => {
+    expect(schmerzarmeWochen(logs('2026-02-23', 28, 2), today)).toBe(4);
+  });
+  it('bricht bei einem höheren Wert ab', () => {
+    const l = logs('2026-02-23', 28, 1);
+    l[21].stufe = 3; // 16.03., letzte volle Woche
+    expect(schmerzarmeWochen(l, today)).toBe(0);
+  });
+  it('braucht mindestens 4 Einträge pro Woche', () => {
+    expect(schmerzarmeWochen(logs('2026-03-16', 3, 0), today)).toBe(0);
+  });
+});
+
+describe('fingerWarnung', () => {
+  const units = [{ id: 'unit_c', fingerEinheit: true }, { id: 'unit_a' }] as Unit[];
+  const s = (datum: string, unitId = 'unit_c') => ({ id: datum, datum, unitId, eintraege: [], dauer: 0 }) as Session;
+  it('warnt unter 48 h', () => {
+    expect(fingerWarnung(units, [s('2026-03-10T10:00:00Z')], new Date('2026-03-11T10:00:00Z')).text).toMatch(/48 h/);
+  });
+  it('kein Hinweis nach 48 h', () => {
+    expect(fingerWarnung(units, [s('2026-03-10T10:00:00Z'), s('2026-03-12T09:00:00Z', 'unit_a')], new Date('2026-03-12T11:00:00Z')).text).toBeNull();
+  });
+});
+
+describe('nextUnit', () => {
+  it('E gehört normal zur Rotation', () => {
+    const units = SEED_UNITS.map((u) => ({ ...u, vordefiniert: true })) as Unit[];
+    const done = ['unit_a', 'unit_b', 'unit_c', 'unit_d'].map((id, i) => ({ id, datum: `2026-01-0${i + 5}T10:00:00Z`, unitId: id, eintraege: [], dauer: 0 }) as Session);
+    expect(nextUnit(units, done)?.id).toBe('unit_e');
+  });
+});
+
+describe('zielText', () => {
+  const ex = (messart: string) => ({ messart }) as never;
+  it('formatiert Halten, je Seite und Hinweise', () => {
+    expect(zielText({ exerciseId: 'x', saetze: 4, zielWdh: 5, halteSekunden: 10 }, ex('wdh'))).toBe('4 × 5 Wdh · 10 s halten');
+    expect(zielText({ exerciseId: 'x', saetze: 4, zielWdh: 8, jeSeite: true }, ex('wdh'))).toBe('4 × 8 Wdh je Seite');
+    expect(zielText({ exerciseId: 'x', saetze: 4, zielSekunden: 10, jeSeite: true }, ex('zeit'))).toBe('4 × 10 s je Seite');
+    expect(zielText({ exerciseId: 'x', saetze: 0, zielHinweis: '6–10 Routen' }, ex('routen'))).toBe('6–10 Routen');
+  });
+});

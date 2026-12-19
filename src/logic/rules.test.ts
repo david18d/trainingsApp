@@ -12,7 +12,6 @@ const settings: Settings = {
   backupErinnerungTage: 28,
   jokerProMonat: 1,
   startDatum: '2026-01-05',
-  aktuellePhase: 1,
   physioSchritteZeigen: false
 };
 

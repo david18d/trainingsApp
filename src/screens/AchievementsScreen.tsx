@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { ACHIEVEMENTS, COMEBACK_EINHEITEN, COMEBACK_WOCHEN } from '../logic/achievements';
 import { buildContext } from '../logic/engine';
 import { entryScore, formatScore } from '../logic/rules';
+import { LevelKarten } from '../components/Punkte';
 
 const HOLDS = 20;
 const SHAPES = ['50% 40% 60% 45%', '45% 60% 40% 55%', '60% 45% 50% 40%', '40% 55% 45% 60%'];
@@ -39,7 +40,7 @@ function Route({ einheiten, wochen }: { einheiten: number; wochen: number }) {
         )}
       </div>
       <p style={{ fontSize: 14, color: '#E8D9CB', lineHeight: 1.45 }}>
-        Jeder Griff steht für {perHold} Einheiten.{' '}
+        Jeder Griff steht für {perHold} Trainings.{' '}
         {toNext > 0 ? `Noch ${toNext} bis zum nächsten.` : 'Oben angekommen!'} Woche {Math.min(wochen, COMEBACK_WOCHEN)} von {COMEBACK_WOCHEN}.
       </p>
     </section>
@@ -68,6 +69,7 @@ export function AchievementsScreen() {
   return (
     <div className="screen">
       <h1>Erfolge</h1>
+      <LevelKarten gesamt={{ gesundheit: ctx.punkteGesundheit, bouldern: ctx.punkteBouldern }} />
       <Route einheiten={ctx.einheitenGesamt} wochen={ctx.wochenSeitStart} />
 
       <div className="spread">

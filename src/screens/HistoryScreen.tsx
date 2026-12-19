@@ -7,6 +7,8 @@ import type { WochenStatusArt } from '../types';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
 import { sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
+import { punkteVerlauf, sessionPunkte, wochenPunkte } from '../logic/points';
+import { PunkteBalken, PunkteChips, PunkteLegende } from '../components/Punkte';
 
 const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string; bg: string; fg: string }> = {
   erreicht: { label: 'Ziel erreicht', icon: 'check', bg: '#E2550B', fg: '#FFFFFF' },
@@ -59,6 +61,12 @@ export function HistoryScreen() {
       <h1>Verlauf</h1>
 
       <section className="card stack">
+        <h2>Punkte pro Woche</h2>
+        <PunkteBalken daten={punkteVerlauf(sessions, exercises, today, 12).map((w) => ({ label: formatShort(w.woche), punkte: w.punkte }))} />
+        <PunkteLegende />
+      </section>
+
+      <section className="card stack">
         <div className="spread">
           <h2>Schmerzverlauf</h2>
           <div className="row" style={{ gap: 6 }}>
@@ -105,13 +113,17 @@ export function HistoryScreen() {
                 <span className="week-dot" style={{ background: s.bg, color: s.fg }}><Icon name={s.icon} size={18} stroke={2.4} /></span>
                 <div style={{ flex: 1 }}>
                   <p style={{ fontWeight: 700 }}>{formatShort(w)} – {formatShort(addDays(w, 6))}</p>
-                  <p className="small muted">{s.label} · {inWeek.length} {inWeek.length === 1 ? 'Einheit' : 'Einheiten'}</p>
+                  <p className="small muted">{s.label} · {inWeek.length} {inWeek.length === 1 ? 'Training' : 'Trainings'}</p>
                 </div>
+                <PunkteChips punkte={wochenPunkte(sessions, exercises, w)} />
               </div>
               {inWeek.map((x) => (
-                <div key={x.id} className="spread small" style={{ paddingLeft: 48 }}>
-                  <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? 'Einheit'}</span>
-                  <span className="muted">{formatDuration(x.dauer)} Min.</span>
+                <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4 }}>
+                  <div className="spread">
+                    <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? 'Training'}</span>
+                    <span className="muted">{formatDuration(x.dauer)} Min.</span>
+                  </div>
+                  <PunkteChips punkte={sessionPunkte(x, exercises)} />
                 </div>
               ))}
             </div>

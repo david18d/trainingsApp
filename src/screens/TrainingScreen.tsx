@@ -6,11 +6,12 @@ import { Icon } from '../components/Icon';
 import { NumField, PainSlider, Ring } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
-import { fingerWarnung, lockedVariants, resolveItem, unitAvailable, zielText } from '../logic/phase';
+import { fingerWarnung, zielText } from '../logic/plan';
+import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS, GRUNDREGELN } from '../seed';
 import {
-  KATEGORIE_NAME, PHASE_NAME,
-  type Exercise, type ParamDef, type ParamWert, type Phase, type Session, type SessionEintrag, type Settings, type Unit, type UnitVariant
+  KATEGORIE_NAME,
+  type Exercise, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
 } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
@@ -24,7 +25,7 @@ function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | un
 }
 
 /** Sätze vorausfüllen: letzter Wert, sonst Ziel der Einheit. */
-function initialSets(v: UnitVariant, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
+function initialSets(v: UnitItem, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
   if (ex.messart === 'routen') return [];
   const ziel: Record<string, number | undefined> = {
     wdh: v.zielWdh ?? (ex.messart !== 'zeit' ? 10 : undefined),
@@ -67,22 +68,22 @@ function Missing() {
   useEffect(() => clearDraft(), []);
   return (
     <div className="screen">
-      <p>Diese Einheit gibt es nicht mehr.</p>
+      <p>Dieses Training gibt es nicht mehr.</p>
       <button className="btn" onClick={app.pop}>Zurück</button>
     </div>
   );
 }
 
-function newDraft(unit: Unit, exercises: Exercise[], sessions: Session[], phase: Phase): Draft {
+function newDraft(unit: Unit, exercises: Exercise[], sessions: Session[]): Draft {
   const entries: Draft['entries'] = {};
   unit.items.forEach((item, i) => {
-    const v = resolveItem(item, phase);
-    const ex = v && exercises.find((e) => e.id === v.exerciseId);
-    if (!v || !ex) return;
+    const v = item;
+    const ex = exercises.find((e) => e.id === v.exerciseId);
+    if (!ex) return;
     const last = lastEntry(v.exerciseId, sessions);
     entries[i] = { exerciseId: v.exerciseId, sets: initialSets(v, ex, last), werte: { ...(last?.werte ?? {}) } };
   });
-  return { unitId: unit.id, startedAt: Date.now(), current: 0, round: 0, mode: 'normal', trainingsPhase: phase, phase: 'start', entries };
+  return { unitId: unit.id, startedAt: Date.now(), current: 0, round: 0, mode: 'normal', phase: 'start', entries };
 }
 
 /** Nächster offener Schritt im Zirkel: Runde für Runde je ein Satz jeder Übung. */
@@ -111,10 +112,9 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const [draft, setDraft] = useState<Draft>(() => {
     const d = loadDraft();
     if (d && d.unitId === unit.id && d.phase !== 'start') return d;
-    return newDraft(unit, exercises, sessions, settings.aktuellePhase);
+    return newDraft(unit, exercises, sessions);
   });
-  const stufe = draft.trainingsPhase;
-  const variants = unit.items.map((it) => resolveItem(it, stufe));
+  const variants = unit.items;
   const isActive = (i: number) => {
     const e = draft.entries[i];
     const ex = e && exById(e.exerciseId);
@@ -124,6 +124,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   const [confirmExit, setConfirmExit] = useState(false);
   const [result, setResult] = useState<SaveResult | 'empty' | null>(null);
+  const [gewinn, setGewinn] = useState<{ punkte: Punkte; vorher: Punkte } | null>(null);
   const [satzPause, setSatzPause] = useState<number | null>(null);
   const saving = useRef(false);
   const phaseRef = useRef(draft.phase);
@@ -225,10 +226,11 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       eintraege,
       dauer: Math.round((Date.now() - draft.startedAt) / 1000),
       modus: draft.mode,
-      phase: stufe,
       ...(unit.abschluss ? { abschlussErledigt: abschlussSchritte.length > 0 && abschlussSchritte.every((s) => draft.abschluss?.[s.id]) } : {})
     };
+    const vorher = gesamtPunkte(sessions, exercises);
     const res = await saveSession(session);
+    setGewinn({ punkte: session.punkte ?? berechnePunkte(eintraege, exercises), vorher });
     setResult(res);
     app.celebrate(res.celebrations);
   };
@@ -240,7 +242,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   if (draft.phase === 'start') {
     return (
-      <StartView unit={unit} units={units} sessions={sessions} exById={exById} draft={draft} activeIdx={activeIdx}
+      <StartView unit={unit} units={units} sessions={sessions} exById={exById} activeIdx={activeIdx}
         onStart={(mode) => {
           unlockAudio();
           update((d) => {
@@ -256,7 +258,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     );
   }
 
-  if (draft.phase === 'summary') return <Summary unit={unit} result={result} draft={draft} />;
+  if (draft.phase === 'summary') return <Summary unit={unit} result={result} draft={draft} gewinn={gewinn} />;
 
   if (draft.phase === 'abschluss' && unit.abschluss) {
     return (
@@ -439,7 +441,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             ))}
           </div>
 
-          <PausedHint unit={unit} stufe={stufe} exById={exById} />
+          <PausedHint unit={unit} exById={exById} />
 
           <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
             {zirkel ? (
@@ -514,14 +516,12 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   );
 }
 
-function StartView({ unit, units, sessions, exById, draft, activeIdx, onStart }: {
+function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
   unit: Unit; units: Unit[]; sessions: Session[]; exById: (id: string) => Exercise | undefined;
-  draft: Draft; activeIdx: number[]; onStart: (mode: Draft['mode']) => void;
+  activeIdx: number[]; onStart: (mode: Draft['mode']) => void;
 }) {
   const app = useApp();
   const [mode, setMode] = useState<Draft['mode']>('normal');
-  const phase = draft.trainingsPhase;
-  const verfuegbar = unitAvailable(unit, phase);
   const finger = unit.fingerEinheit ? fingerWarnung(units, sessions).text : null;
 
   return (
@@ -530,44 +530,28 @@ function StartView({ unit, units, sessions, exById, draft, activeIdx, onStart }:
         <button className="icon-btn" aria-label="Zurück" onClick={app.pop}>
           <Icon name="back" size={20} stroke={2.5} />
         </button>
-        <span className="small muted" style={{ fontWeight: 600 }}>Phase {phase} · {PHASE_NAME[phase]}</span>
+        <span className="small muted" style={{ fontWeight: 600 }}>Training</span>
       </div>
       <div>
         <h1 style={{ fontSize: 30 }}>{unit.name}</h1>
         {unit.dauerMin && <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>ca. {unit.dauerMin} Min.</p>}
       </div>
 
-      {!verfuegbar ? (
-        <>
-          <p className="notice peach">Diese Einheit ist ab Phase {unit.abPhase} ({PHASE_NAME[unit.abPhase ?? 1]}) freigeschaltet. Stell die Phase in den Einstellungen um, wenn dein Physio zustimmt.</p>
-          <button className="btn" onClick={app.pop}>Zurück</button>
-        </>
-      ) : (
-        <>
+      <>
+          <PunkteVorschau punkte={berechnePunkte(unit.items.filter((_, i) => activeIdx.includes(i)).map((it) => ({
+            exerciseId: it.exerciseId, schmerzVeraenderung: 'gleich', saetze: Array.from({ length: it.saetze }, () => ({}))
+          })), unit.items.map((it) => exById(it.exerciseId)).filter((e): e is Exercise => !!e))} />
           {unit.hinweis && <p className="notice peach">{unit.hinweis}</p>}
           {finger && <p className="notice warn" role="status">{finger}</p>}
 
           <section className="card stack" style={{ gap: 12 }}>
-            {unit.items.map((item, i) => {
-              const v = resolveItem(item, phase);
-              const ex = v && exById(v.exerciseId);
-              const locked = lockedVariants(item, phase);
+            {unit.items.map((v, i) => {
+              const ex = exById(v.exerciseId);
               const aktiv = activeIdx.includes(i);
               return (
                 <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5 }}>
-                  {v && ex ? (
-                    <>
-                      <span style={{ fontWeight: 700, fontSize: 17 }}>{ex.name}{ex.pausiert ? ' · pausiert' : ''}</span>
-                      <span className="small muted">{zielText(v, ex)}</span>
-                    </>
-                  ) : (
-                    <span className="small muted">Noch nicht freigeschaltet</span>
-                  )}
-                  {locked.map((l) => (
-                    <span key={l.exerciseId} className="small" style={{ color: 'var(--soft)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <Icon name="lock" size={14} /> ab Phase {l.phase}: {exById(l.exerciseId)?.name ?? l.exerciseId}
-                    </span>
-                  ))}
+                  <span style={{ fontWeight: 700, fontSize: 17 }}>{ex?.name ?? 'Unbekannte Übung'}{ex?.pausiert ? ' · pausiert' : ''}</span>
+                  <span className="small muted">{zielText(v, ex)}{ex ? ` · ${KATEGORIE_NAME[ex.kategorie]}` : ''}</span>
                 </div>
               );
             })}
@@ -597,11 +581,26 @@ function StartView({ unit, units, sessions, exById, draft, activeIdx, onStart }:
           )}
 
           <div className="stack" style={{ marginTop: 'auto' }}>
-            {activeIdx.length === 0 && <p className="small muted">Alle Übungen dieser Einheit sind gerade pausiert.</p>}
+            {activeIdx.length === 0 && <p className="small muted">Alle Übungen dieses Trainings sind gerade pausiert.</p>}
             <button className="btn" disabled={activeIdx.length === 0} onClick={() => onStart(unit.keinZirkel ? 'normal' : mode)}>Los geht’s</button>
           </div>
-        </>
-      )}
+      </>
+    </div>
+  );
+}
+
+/** „Bis zu +20 Gesundheit · +5 Bouldern“ */
+function PunkteVorschau({ punkte }: { punkte: Punkte }) {
+  const arten = PUNKTE_ARTEN.filter((a) => punkte[a] > 0);
+  if (arten.length === 0) return null;
+  return (
+    <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+      <span className="small muted">Bis zu</span>
+      {arten.map((a) => (
+        <span key={a} className="punkte-chip" style={{ background: PUNKTE_HELL[a], color: PUNKTE_FARBE[a] }}>
+          <Icon name={PUNKTE_ICON[a]} size={15} stroke={2.4} /> +{fmtPunkte(punkte[a])} {PUNKTE_NAME[a]}
+        </span>
+      ))}
     </div>
   );
 }
@@ -692,10 +691,9 @@ function RoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: 
   );
 }
 
-function PausedHint({ unit, stufe, exById }: { unit: Unit; stufe: Phase; exById: (id: string) => Exercise | undefined }) {
+function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exercise | undefined }) {
   const paused = unit.items
-    .map((i) => resolveItem(i, stufe))
-    .map((v) => (v ? exById(v.exerciseId) : undefined))
+    .map((i) => exById(i.exerciseId))
     .filter((e): e is Exercise => !!e && e.pausiert);
   if (paused.length === 0) return null;
   return (
@@ -924,7 +922,7 @@ function HoldTimer({ target, onStop }: { target: number; onStop: (sec: number) =
   );
 }
 
-function Summary({ unit, result, draft }: { unit: Unit; result: SaveResult | 'empty' | null; draft: Draft }) {
+function Summary({ unit, result, draft, gewinn }: { unit: Unit; result: SaveResult | 'empty' | null; draft: Draft; gewinn: { punkte: Punkte; vorher: Punkte } | null }) {
   const app = useApp();
   const minutes = Math.max(1, Math.round((Date.now() - draft.startedAt) / 60000));
   return (
@@ -944,6 +942,7 @@ function Summary({ unit, result, draft }: { unit: Unit; result: SaveResult | 'em
           </div>
           <h1 style={{ textAlign: 'center' }}>Stark gemacht!</h1>
           <p className="muted" style={{ textAlign: 'center', fontSize: 16 }}>{unit.name} · {minutes} Min.{draft.mode === 'zirkel' ? ' · Zirkel' : ''}</p>
+          {gewinn && <PunkteGewinn {...gewinn} />}
           {result.paused.map((p) => (
             <p key={p.exercise.id} className="notice warn">
               <b>{p.exercise.name}</b> pausiert, weil sie zuletzt Schmerzen verursacht hat. Du kannst sie jederzeit wieder aktivieren.
@@ -953,5 +952,55 @@ function Summary({ unit, result, draft }: { unit: Unit; result: SaveResult | 'em
         </>
       )}
     </div>
+  );
+}
+
+function useCountUp(ziel: number, ms = 1100): number {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    const start = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - start) / ms);
+      setV(ziel * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [ziel, ms]);
+  return v;
+}
+
+/** Gesammelte Punkte mit Hochzählen und Level-Balken. */
+function PunkteGewinn({ punkte, vorher }: { punkte: Punkte; vorher: Punkte }) {
+  const arten = PUNKTE_ARTEN.filter((a) => punkte[a] > 0);
+  if (arten.length === 0) return null;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {arten.map((a) => <PunkteZeile key={a} art={a} plus={punkte[a]} vorher={vorher[a]} />)}
+    </div>
+  );
+}
+
+function PunkteZeile({ art, plus, vorher }: { art: (typeof PUNKTE_ARTEN)[number]; plus: number; vorher: number }) {
+  const v = useCountUp(plus);
+  const jetzt = vorher + v;
+  const info = levelInfo(jetzt);
+  const aufstieg = levelInfo(vorher + plus).level > levelInfo(vorher).level;
+  return (
+    <section className="card stack" style={{ gap: 8, padding: '14px 16px' }}>
+      <div className="spread">
+        <span className="row" style={{ gap: 8, color: PUNKTE_FARBE[art], fontWeight: 700 }}>
+          <span className="punkte-icon" style={{ background: PUNKTE_HELL[art] }}><Icon name={PUNKTE_ICON[art]} size={20} stroke={2.4} /></span>
+          {PUNKTE_NAME[art]}
+        </span>
+        <span className="display" style={{ fontWeight: 800, fontSize: 28, color: PUNKTE_FARBE[art] }}>+{fmtPunkte(Math.round(v * 2) / 2)}</span>
+      </div>
+      <div className="spread small muted">
+        <span style={{ fontWeight: 700, color: 'var(--ink)' }}>Level {info.level}{aufstieg && v >= plus ? ' – aufgestiegen!' : ''}</span>
+        <span>noch {fmtPunkte(Math.ceil(info.bisNaechstes * 2) / 2)} bis Level {info.level + 1}</span>
+      </div>
+      <span className="bar"><span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[art], transition: 'none' }} /></span>
+    </section>
   );
 }

@@ -25,6 +25,16 @@ export class AppDB extends Dexie {
       weekStatus: 'wocheStart',
       stats: 'id'
     });
+    // v2: Punkte-Kategorien statt Körperbereiche, Trainingsphasen entfernt
+    this.version(2).stores({}).upgrade(async (tx) => {
+      const map: Record<string, Exercise['kategorie']> = { ruecken_rumpf: 'gesundheit', kletterkraft: 'bouldern', ausgleich: 'gesundheit' };
+      await tx.table('exercises').toCollection().modify((e: Exercise) => {
+        if (map[e.kategorie]) e.kategorie = map[e.kategorie];
+      });
+      await tx.table('settings').toCollection().modify((s: Record<string, unknown>) => {
+        delete s.aktuellePhase;
+      });
+    });
   }
 }
 
@@ -38,7 +48,6 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'startDatum'> = {
   schwelleRuhetag: 6,
   backupErinnerungTage: 28,
   jokerProMonat: 1,
-  aktuellePhase: 1,
   physioSchritteZeigen: false
 };
 
@@ -55,7 +64,7 @@ export function newId(): string {
 
 /** Legt beim ersten Start Einstellungen und Vorlagen an; ergänzt neue Vorlagen bei Updates. */
 export async function ensureSeed(): Promise<void> {
-  await db.transaction('rw', [db.settings, db.exercises, db.units, db.stats], async () => {
+  await db.transaction('rw', [db.settings, db.exercises, db.units, db.stats, db.sessions], async () => {
     await db.settings.put(withDefaults(await db.settings.get('main')));
     if (!(await db.stats.get('main'))) {
       await db.stats.put({ id: 'main', aktuelleSerie: 0, besteSerie: 0, einheitenGesamt: 0 });
@@ -69,7 +78,7 @@ export async function ensureSeed(): Promise<void> {
         await db.exercises.update(e.id, {
           name: e.name,
           beschreibung: e.beschreibung,
-          kategorie: e.kategorie,
+          kategorie: existing.kategorieGeaendert ? existing.kategorie : e.kategorie,
           messart: e.messart,
           parameter: existing.parameter ?? e.parameter
         });
@@ -88,6 +97,18 @@ export async function ensureSeed(): Promise<void> {
     const seedIds = new Set(SEED_UNITS.map((u) => u.id));
     const stale = (await db.units.toArray()).filter((u) => u.vordefiniert && !seedIds.has(u.id));
     if (stale.length) await db.units.bulkDelete(stale.map((u) => u.id));
+
+    // Vordefinierte Übungen, die es nicht mehr gibt: löschen, wenn nirgends benutzt, sonst als eigene behalten
+    const seedEx = new Set(SEED_EXERCISES.map((e) => e.id));
+    const staleEx = (await db.exercises.toArray()).filter((e) => e.vordefiniert && !seedEx.has(e.id));
+    if (staleEx.length) {
+      const [sessions, units] = await Promise.all([db.sessions.toArray(), db.units.toArray()]);
+      for (const e of staleEx) {
+        const used = sessions.some((s) => s.eintraege.some((x) => x.exerciseId === e.id)) || units.some((u) => u.items.some((i) => i.exerciseId === e.id));
+        if (used) await db.exercises.update(e.id, { vordefiniert: false });
+        else await db.exercises.delete(e.id);
+      }
+    }
   });
 }
 

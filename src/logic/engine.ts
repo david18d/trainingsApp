@@ -3,6 +3,7 @@ import { db, getSettings } from '../db';
 import type { Achievement, Exercise, Session } from '../types';
 import { ACHIEVEMENTS, pbAchievementId, type AchievementContext } from './achievements';
 import { dayKey, daysBetween, weekStart } from './dates';
+import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_NAME } from './points';
 import {
   computeStreak,
   evaluateWeeks,
@@ -11,6 +12,7 @@ import {
   longestPainLogRun,
   newPersonalBests,
   pauseReason,
+  schmerzarmeWochen,
   sessionDay,
   sessionsInWeek
 } from './rules';
@@ -22,10 +24,14 @@ export interface Celebration {
 }
 
 export async function buildContext(): Promise<AchievementContext> {
-  const [sessions, painLogs, stats] = await Promise.all([db.sessions.toArray(), db.painLogs.toArray(), db.stats.get('main')]);
+  const [sessions, painLogs, stats, exercises] = await Promise.all([db.sessions.toArray(), db.painLogs.toArray(), db.stats.get('main'), db.exercises.toArray()]);
   const today = dayKey();
   const first = sessions.map(sessionDay).sort()[0];
+  const p = gesamtPunkte(sessions, exercises);
   return {
+    punkteGesundheit: p.gesundheit,
+    punkteBouldern: p.bouldern,
+    schmerzarmeWochen: schmerzarmeWochen(painLogs, today),
     einheitenGesamt: sessions.length,
     besteSerie: stats?.besteSerie ?? 0,
     tagebuchSerie: longestPainLogRun(painLogs),
@@ -94,6 +100,17 @@ export async function saveSession(session: Session): Promise<SaveResult> {
     const text = `${pb.exercise.name}: ${formatScore(pb.score, pb.exercise.messart)}`;
     const a = await unlock({ id: pbAchievementId(pb.exercise.id), titel: `Bestleistung: ${pb.exercise.name}`, beschreibung: text, icon: 'bolt' });
     celebrations.push({ titel: a ? a.titel : 'Neue Bestleistung!', text, icon: 'bolt' });
+  }
+
+  // Punkte festhalten und Level-Aufstiege feiern
+  const vorher = gesamtPunkte(previous, exercises);
+  session.punkte = berechnePunkte(session.eintraege, exercises);
+  for (const art of PUNKTE_ARTEN) {
+    const alt = levelInfo(vorher[art]).level;
+    const neu = levelInfo(vorher[art] + session.punkte[art]).level;
+    if (neu > alt) {
+      celebrations.push({ titel: `${PUNKTE_NAME[art]}: Level ${neu}!`, text: `Du bist aufgestiegen. Weiter so – jeder Satz zählt.`, icon: art === 'gesundheit' ? 'leaf' : 'mountain' });
+    }
   }
 
   await db.sessions.put(session);

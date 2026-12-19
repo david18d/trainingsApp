@@ -1,6 +1,6 @@
-export type Kategorie = 'ruecken_rumpf' | 'kletterkraft' | 'ausgleich';
+/** Punkte-Kategorie einer Übung: Gesundheit, Bouldern oder beides (je halb) */
+export type Kategorie = 'gesundheit' | 'bouldern' | 'beide';
 export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'routen';
-export type Phase = 1 | 2 | 3;
 export type AbschlussId = 'C1' | 'C2';
 export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
@@ -32,10 +32,12 @@ export interface Exercise {
   pausiertGrund?: string;
   /** Erfasste Parameter; fehlt er, gelten die Standardwerte der Messart */
   parameter?: ParamDef[];
+  /** Kategorie einer Vorlage selbst geändert – nicht mehr aus den Vorlagen überschreiben */
+  kategorieGeaendert?: boolean;
 }
 
-/** Eine Übung mit Vorgaben – Grundvariante oder spätere Phase eines Slots. */
-export interface UnitVariant {
+/** Eine Übung in einem Training, mit Vorgaben. */
+export interface UnitItem {
   exerciseId: string;
   saetze: number;
   zielWdh?: number;
@@ -50,14 +52,6 @@ export interface UnitVariant {
   /** Pause zwischen den Sätzen */
   satzPauseSekunden?: number;
   jeSeite?: boolean;
-  /** Ab welcher Trainingsphase diese Variante gilt (Standard 1) */
-  phase?: Phase;
-}
-
-/** Ein Übungs-Slot einer Einheit mit optionaler Progressionskette. */
-export interface UnitItem extends UnitVariant {
-  /** Progression: Varianten für spätere Phasen */
-  weitere?: UnitVariant[];
 }
 
 export interface Unit {
@@ -71,8 +65,6 @@ export interface Unit {
   abschluss?: AbschlussId;
   /** Hinweis beim Start der Einheit */
   hinweis?: string;
-  /** Erst ab dieser Phase verfügbar */
-  abPhase?: Phase;
   keinZirkel?: boolean;
   /** Finger-Einheit: 48 h Abstand, max. 2× pro Woche */
   fingerEinheit?: boolean;
@@ -105,7 +97,8 @@ export interface Session {
   /** Sekunden */
   dauer: number;
   modus?: 'normal' | 'zirkel';
-  phase?: Phase;
+  /** Beim Speichern berechnete Punkte */
+  punkte?: Punkte;
   abschlussErledigt?: boolean;
 }
 
@@ -140,7 +133,6 @@ export interface Settings {
   jokerProMonat: number;
   /** Tag der ersten Nutzung, YYYY-MM-DD */
   startDatum: string;
-  aktuellePhase: Phase;
   /** Abschluss-Schritte „nur nach Anleitung durch Physio“ anzeigen */
   physioSchritteZeigen: boolean;
 }
@@ -159,10 +151,15 @@ export interface Stats {
   einheitenGesamt: number;
 }
 
+export interface Punkte {
+  gesundheit: number;
+  bouldern: number;
+}
+
 export const KATEGORIE_NAME: Record<Kategorie, string> = {
-  ruecken_rumpf: 'Rücken & Rumpf',
-  kletterkraft: 'Kletterkraft',
-  ausgleich: 'Ausgleich'
+  gesundheit: 'Gesundheit',
+  bouldern: 'Bouldern',
+  beide: 'Gesundheit + Bouldern'
 };
 
 export const ORT_NAME: Record<Ort, string> = {
@@ -177,10 +174,4 @@ export const MESSART_NAME: Record<Messart, string> = {
   zeit: 'Haltezeit',
   gewicht_wdh: 'Gewicht + Wiederholungen',
   routen: 'Routen'
-};
-
-export const PHASE_NAME: Record<Phase, string> = {
-  1: 'Schutz',
-  2: 'Aufbau',
-  3: 'Leistung'
 };

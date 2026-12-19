@@ -4,16 +4,10 @@ import { useApp } from '../app-context';
 import { db, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
-import { PHASE_NAME, type Phase, type Settings } from '../types';
+import type { Settings } from '../types';
 import { formatLong, dayKey } from '../logic/dates';
 import { readBackup, restoreBackup, RestoreError, shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
-
-const PHASE_TEXT: Record<Phase, string> = {
-  1: 'Stabilität aufbauen, Rücken schonen. Leichte Varianten.',
-  2: 'Wenn der Alltagsschmerz seit 2 Wochen höchstens 3 ist und nichts mehr ins Bein zieht.',
-  3: 'Wenn der Schmerz seit 4 Wochen höchstens 2 ist und dein Physio zustimmt. Mit Toprope-Klettern.'
-};
 
 export function SettingsScreen() {
   const app = useApp();
@@ -79,17 +73,7 @@ export function SettingsScreen() {
       <ScreenHeader title="Einstellungen" onBack={app.pop} />
 
       <section className="card stack" style={{ gap: 12 }}>
-        <h2>Trainingsphase</h2>
-        <p className="notice peach">Wechsle die Phase nur nach Absprache mit deinem Physio. BackUp wechselt nie von selbst.</p>
-        <div className="stack" style={{ gap: 8 }}>
-          {([1, 2, 3] as Phase[]).map((p) => (
-            <button key={p} className="chip" aria-pressed={settings.aktuellePhase === p} onClick={() => set({ aktuellePhase: p })}
-              style={{ height: 'auto', minHeight: 64, padding: '10px 14px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, textAlign: 'left' }}>
-              <span style={{ fontWeight: 700 }}>Phase {p} · {PHASE_NAME[p]}</span>
-              <span style={{ fontSize: 13, opacity: 0.8, fontWeight: 500 }}>{PHASE_TEXT[p]}</span>
-            </button>
-          ))}
-        </div>
+        <h2>Abschluss</h2>
         <Switch checked={settings.physioSchritteZeigen} onChange={(v) => set({ physioSchritteZeigen: v })} label="Physio-Übungen im Abschluss anzeigen" />
         <span className="small muted" style={{ lineHeight: 1.4 }}>Nervengleiten und McKenzie Press-up – nur, wenn dein Physio sie dir gezeigt hat.</span>
       </section>

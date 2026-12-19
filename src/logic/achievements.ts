@@ -6,6 +6,10 @@ export interface AchievementContext {
   tagebuchSerie: number;
   schmerzfreieWoche: boolean;
   wochenSeitStart: number;
+  punkteGesundheit: number;
+  punkteBouldern: number;
+  /** Volle Wochen in Folge mit Tagesschmerz ≤ 2 */
+  schmerzarmeWochen: number;
 }
 
 export type IconName = 'star' | 'flame' | 'book' | 'leaf' | 'mountain' | 'trophy' | 'bolt';
@@ -43,8 +47,20 @@ const tagebuch = (n: number): AchievementDef => ({
   progress: (c) => ({ current: Math.min(c.tagebuchSerie, n), target: n, label: `${Math.min(c.tagebuchSerie, n)}/${n} Tage` })
 });
 
+const punkte = (art: 'gesundheit' | 'bouldern', n: number): AchievementDef => ({
+  id: `punkte_${art}_${n}`,
+  titel: `${n.toLocaleString('de-DE')} ${art === 'gesundheit' ? 'Gesundheits' : 'Boulder'}punkte`,
+  beschreibung: `${n.toLocaleString('de-DE')} Punkte für ${art === 'gesundheit' ? 'deine Gesundheit' : 'deine Kletterkraft'} gesammelt.`,
+  icon: art === 'gesundheit' ? 'leaf' : 'mountain',
+  progress: (c) => {
+    const v = Math.floor(art === 'gesundheit' ? c.punkteGesundheit : c.punkteBouldern);
+    return { current: Math.min(v, n), target: n, label: `${Math.min(v, n)}/${n} Punkte` };
+  }
+});
+
 export const COMEBACK_EINHEITEN = 100;
 export const COMEBACK_WOCHEN = 52;
+export const COMEBACK_SCHMERZ_WOCHEN = 8;
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   einheiten(1),
@@ -53,6 +69,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   einheiten(50),
   einheiten(100),
   ...[2, 4, 8, 12, 26, 52].map(serie),
+  ...[50, 250, 1000, 2500].map((n) => punkte('gesundheit', n)),
+  ...[50, 250, 1000, 2500].map((n) => punkte('bouldern', n)),
   tagebuch(7),
   tagebuch(30),
   {
@@ -72,15 +90,16 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   {
     id: 'bereit_bouldern',
     titel: 'Bereit fürs Bouldern',
-    beschreibung: `${COMEBACK_EINHEITEN} Einheiten und ${COMEBACK_WOCHEN} Wochen drangeblieben. Die Wand wartet!`,
+    beschreibung: `${COMEBACK_EINHEITEN} Trainings, ${COMEBACK_WOCHEN} Wochen drangeblieben und ${COMEBACK_SCHMERZ_WOCHEN} Wochen am Stück Schmerz höchstens 2. Die Wand wartet!`,
     icon: 'mountain',
     progress: (c) => {
       const e = Math.min(c.einheitenGesamt, COMEBACK_EINHEITEN);
       const w = Math.min(c.wochenSeitStart, COMEBACK_WOCHEN);
+      const s = Math.min(c.schmerzarmeWochen, COMEBACK_SCHMERZ_WOCHEN);
       return {
-        current: Math.min(e / COMEBACK_EINHEITEN, w / COMEBACK_WOCHEN) * 100,
+        current: Math.min(e / COMEBACK_EINHEITEN, w / COMEBACK_WOCHEN, s / COMEBACK_SCHMERZ_WOCHEN) * 100,
         target: 100,
-        label: `${e}/${COMEBACK_EINHEITEN} Einheiten · Woche ${w}/${COMEBACK_WOCHEN}`
+        label: `${e}/${COMEBACK_EINHEITEN} Trainings · Woche ${w}/${COMEBACK_WOCHEN} · ${s}/${COMEBACK_SCHMERZ_WOCHEN} Wochen schmerzarm`
       };
     }
   }

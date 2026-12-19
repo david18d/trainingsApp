@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, withDefaults } from '../db';
@@ -8,23 +7,24 @@ import { dayKey, daysBetween, formatLong, weekStart } from '../logic/dates';
 import { computeStreak, jokerAvailable, nextUnit, sessionsInWeek } from '../logic/rules';
 import { shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
-import { fingerWarnung, phaseHint, resolveItem } from '../logic/phase';
-import { PHASE_NAME, type Exercise, type PainLog, type Session, type Settings, type Stats, type Unit, type WeekStatus } from '../types';
+import { fingerWarnung } from '../logic/plan';
+import { gesamtPunkte, wochenPunkte } from '../logic/points';
+import { LevelKarten } from '../components/Punkte';
+import { type Exercise, type PainLog, type Session, type Settings, type Stats, type Unit, type WeekStatus } from '../types';
 
 export function StartScreen() {
   const today = dayKey();
   const data = useLiveQuery(async () => {
-    const [settings, stats, sessions, units, weeks, painToday, exercises, painLogs] = await Promise.all([
+    const [settings, stats, sessions, units, weeks, painToday, exercises] = await Promise.all([
       db.settings.get('main').then((s) => (s ? withDefaults(s) : undefined)),
       db.stats.get('main'),
       db.sessions.toArray(),
       db.units.toArray(),
       db.weekStatus.toArray(),
       db.painLogs.get(today),
-      db.exercises.toArray(),
-      db.painLogs.toArray()
+      db.exercises.toArray()
     ]);
-    return { settings, stats, sessions, units, weeks, painToday, exercises, painLogs };
+    return { settings, stats, sessions, units, weeks, painToday, exercises };
   }, [today]);
 
   if (!data || !data.settings) return <div className="screen" />;
@@ -39,25 +39,19 @@ interface StartData {
   weeks: WeekStatus[];
   painToday: PainLog | undefined;
   exercises: Exercise[];
-  painLogs: PainLog[];
 }
 
-const HINT_KEY = 'backup-phasen-hinweis-weg';
-
-function StartContent({ settings, stats, sessions, units, weeks, painToday, exercises, painLogs, today }: StartData & { today: string }) {
+function StartContent({ settings, stats, sessions, units, weeks, painToday, exercises, today }: StartData & { today: string }) {
   const app = useApp();
-  const phase = settings.aktuellePhase;
-  const empfohlen = phaseHint(phase, painLogs, today);
-  const [hintWeg, setHintWeg] = useState(() => localStorage.getItem(HINT_KEY) === String(empfohlen));
 
   const thisWeek = sessionsInWeek(sessions, weekStart(today));
   const reached = thisWeek >= settings.wochenziel;
   const streak = computeStreak(weeks, reached);
   const beste = Math.max(stats?.besteSerie ?? 0, streak.beste);
   const joker = jokerAvailable(weeks, settings, today);
-  const next = nextUnit(units, sessions, phase);
+  const next = nextUnit(units, sessions);
   const activeCount = next
-    ? next.items.map((i) => resolveItem(i, phase)).filter((v) => v && !exercises.find((e) => e.id === v.exerciseId)?.pausiert).length
+    ? next.items.filter((v) => !exercises.find((e) => e.id === v.exerciseId)?.pausiert).length
     : 0;
   const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
   const restSuggested = painToday && painToday.stufe >= settings.schwelleRuhetag;
@@ -113,6 +107,8 @@ function StartContent({ settings, stats, sessions, units, weeks, painToday, exer
         </div>
       </section>
 
+      <LevelKarten gesamt={gesamtPunkte(sessions, exercises)} woche={wochenPunkte(sessions, exercises, weekStart(today))} />
+
       {streak.aktuell === 0 && streak.gebrochen && beste > 0 && (
         <p className="notice peach">Neue Serie startet – deine beste bleibt {beste} {beste === 1 ? 'Woche' : 'Wochen'}.</p>
       )}
@@ -134,22 +130,6 @@ function StartContent({ settings, stats, sessions, units, weeks, painToday, exer
         </section>
       )}
 
-      {empfohlen && !hintWeg && (
-        <section className="card stack" style={{ gap: 10, background: 'var(--green-soft)' }}>
-          <div className="row">
-            <Icon name="leaf" />
-            <h3>Starke Entwicklung!</h3>
-          </div>
-          <p style={{ fontSize: 15, lineHeight: 1.45 }}>
-            Deine Schmerzwerte sind seit {empfohlen === 2 ? '2 Wochen' : '4 Wochen'} niedrig. Besprich mit deinem Physio, ob du in Phase {empfohlen} ({PHASE_NAME[empfohlen]}) wechseln kannst.
-          </p>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn small dark" onClick={() => app.push({ name: 'settings' })}>Zur Phase</button>
-            <button className="btn small ghost" onClick={() => { localStorage.setItem(HINT_KEY, String(empfohlen)); setHintWeg(true); }}>Später</button>
-          </div>
-        </section>
-      )}
-
       {next && (
         <section className="card stack" style={{ gap: 14 }}>
           <div className="row" style={{ gap: 14 }}>
@@ -157,7 +137,7 @@ function StartContent({ settings, stats, sessions, units, weeks, painToday, exer
               {next.name.trim().charAt(0).toUpperCase()}
             </div>
             <div style={{ minWidth: 0 }}>
-              <p className="small muted" style={{ fontWeight: 500 }}>Nächste Einheit</p>
+              <p className="small muted" style={{ fontWeight: 500 }}>Nächstes Training</p>
               <p className="display" style={{ fontWeight: 700, fontSize: 20, marginTop: 2 }}>{next.name}</p>
               <p className="small muted" style={{ marginTop: 2 }}>{activeCount} {activeCount === 1 ? 'Übung' : 'Übungen'}{next.dauerMin ? ` · ca. ${next.dauerMin} Min.` : ''}</p>
             </div>
@@ -166,7 +146,7 @@ function StartContent({ settings, stats, sessions, units, weeks, painToday, exer
           <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>
             Los geht’s <Icon name="arrow" size={20} stroke={2.5} />
           </button>
-          <button className="btn ghost" onClick={() => app.setTab('einheiten')}>Andere Einheit wählen</button>
+          <button className="btn ghost" onClick={() => app.setTab('einheiten')}>Anderes Training wählen</button>
         </section>
       )}
 

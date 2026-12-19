@@ -1,39 +1,6 @@
-import type { Exercise, PainLog, Phase, Session, Unit, UnitItem, UnitVariant } from '../types';
-import { addDays, dayKey, weekStart } from './dates';
+import type { Exercise, Session, Unit, UnitItem } from '../types';
+import { dayKey, weekStart } from './dates';
 import { sessionDay } from './rules';
-
-/** Höchste freigegebene Variante eines Übungs-Slots, oder null, wenn noch keine freigegeben ist. */
-export function resolveItem(item: UnitItem, phase: Phase): UnitVariant | null {
-  const all: UnitVariant[] = [item, ...(item.weitere ?? [])].filter((v) => (v.phase ?? 1) <= phase);
-  if (all.length === 0) return null;
-  return all.reduce((a, b) => ((b.phase ?? 1) >= (a.phase ?? 1) ? b : a));
-}
-
-/** Spätere Varianten, die noch gesperrt sind („ab Phase X“). */
-export function lockedVariants(item: UnitItem, phase: Phase): UnitVariant[] {
-  return [item as UnitVariant, ...(item.weitere ?? [])].filter((v) => (v.phase ?? 1) > phase);
-}
-
-export function unitAvailable(unit: Unit, phase: Phase): boolean {
-  return (unit.abPhase ?? 1) <= phase;
-}
-
-/**
- * Nur ein Hinweis, nie automatisch: Sind die Kriterien für die nächste Phase erfüllt?
- * Phase 2: Tagesschmerz ≤ 3 seit 2 Wochen, keine Ausstrahlung.
- * Phase 3: Tagesschmerz ≤ 2 seit 4 Wochen (+ Physio-Freigabe, die die App nicht prüfen kann).
- */
-export function phaseHint(phase: Phase, painLogs: PainLog[], today: string = dayKey()): Phase | null {
-  if (phase >= 3) return null;
-  const tage = phase === 1 ? 14 : 28;
-  const max = phase === 1 ? 3 : 2;
-  const from = addDays(today, -tage + 1);
-  const logs = painLogs.filter((p) => p.datum >= from && p.datum <= today);
-  // Mindestens an ~70 % der Tage eingetragen, damit die Aussage trägt
-  if (logs.length < Math.ceil(tage * 0.7)) return null;
-  if (logs.some((p) => p.stufe > max || p.ausstrahlung)) return null;
-  return (phase + 1) as Phase;
-}
 
 export interface FingerWarnung {
   stundenSeitLetzter: number | null;
@@ -58,7 +25,7 @@ export function fingerWarnung(units: Unit[], sessions: Session[], now: Date = ne
 }
 
 /** Zieltext für eine Variante, z. B. „4 × 5 Wdh · 10 s halten“ oder „4 × 8 Wdh je Seite“. */
-export function zielText(v: UnitVariant, ex: Exercise | undefined): string {
+export function zielText(v: UnitItem, ex: Exercise | undefined): string {
   const seite = v.jeSeite ? ' je Seite' : '';
   if (ex?.messart === 'routen') return v.zielHinweis ?? 'Routen';
   const h = v.zielHinweis;

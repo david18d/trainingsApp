@@ -3,11 +3,12 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId } from '../db';
 import { Icon } from '../components/Icon';
+import { ExerciseList } from '../components/ExerciseList';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { KATEGORIE_NAME, MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
 
-const KATS: Kategorie[] = ['ruecken_rumpf', 'kletterkraft', 'ausgleich'];
+const KATS: Kategorie[] = ['gesundheit', 'bouldern', 'beide'];
 
 export function ExercisesScreen() {
   const app = useApp();
@@ -39,22 +40,10 @@ export function ExercisesScreen() {
         </section>
       )}
 
-      {KATS.map((k) => (
-        <section key={k} className="stack" style={{ gap: 8 }}>
-          <h2>{KATEGORIE_NAME[k]}</h2>
-          {exercises.filter((e) => e.kategorie === k).map((e) => (
-            <button key={e.id} className="link-row" style={{ opacity: e.pausiert ? 0.6 : 1 }} onClick={() => app.push({ name: 'exerciseEdit', id: e.id })}>
-              <span className="grow">
-                <span style={{ display: 'block' }}>{e.name}</span>
-                <span className="small muted" style={{ fontWeight: 500 }}>{paramsOf(e).map((p) => p.name).join(', ')}{e.pausiert ? ' · pausiert' : ''}{e.vordefiniert ? '' : ' · eigene'}</span>
-              </span>
-              <span style={{ color: 'var(--soft)' }}><Icon name="chevron" size={18} /></span>
-            </button>
-          ))}
-        </section>
-      ))}
+      <button className="btn secondary" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={20} /> Eigene Übung anlegen</button>
 
-      <button className="btn" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={20} /> Eigene Übung anlegen</button>
+      <ExerciseList exercises={exercises} onPick={(e) => app.push({ name: 'exerciseEdit', id: e.id })}
+        hint={(e) => `${e.pausiert ? 'pausiert' : ''}${!e.vordefiniert ? `${e.pausiert ? ' · ' : ''}eigene` : ''}`} />
     </div>
   );
 }
@@ -67,7 +56,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   useEffect(() => {
     if (existing === undefined || form) return;
-    const base = existing ?? { id: newId(), name: '', kategorie: 'ruecken_rumpf' as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
+    const base = existing ?? { id: newId(), name: '', kategorie: 'gesundheit' as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
     setForm({ ...base, parameter: paramsOf(base) });
   }, [existing, form]);
 
@@ -80,7 +69,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   const save = async () => {
     if (!form.name.trim()) return;
-    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter });
+    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert });
     else await db.exercises.put({ ...form, name: form.name.trim() });
     app.pop();
   };
@@ -100,10 +89,10 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
       {readOnly ? (
         <>
           <div className="row" style={{ gap: 8 }}>
-            <span className="tag">{KATEGORIE_NAME[form.kategorie]}</span>
             <span className="tag grey">{MESSART_NAME[form.messart]}</span>
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
+          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
         </>
       ) : (
         <>
@@ -111,18 +100,11 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <label htmlFor="ex-name">Name</label>
             <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Katze-Kuh" />
           </div>
-          <div className="field">
-            <span className="label">Bereich</span>
-            <div className="grid3" style={{ gap: 6 }}>
-              {KATS.map((k) => (
-                <button key={k} className="chip" style={{ fontSize: 13, padding: '0 6px' }} aria-pressed={form.kategorie === k} onClick={() => set({ kategorie: k })}>{KATEGORIE_NAME[k]}</button>
-              ))}
-            </div>
-          </div>
+          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
           <div className="field">
             <span className="label">Was wird hauptsächlich gezählt?</span>
             <div className="stack" style={{ gap: 6 }}>
-              {(['wdh', 'zeit', 'gewicht_wdh'] as Messart[]).map((m) => (
+              {(['wdh', 'zeit', 'gewicht_wdh', 'routen'] as Messart[]).map((m) => (
                 <button key={m} className="chip" aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
               ))}
             </div>
@@ -222,5 +204,21 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
         </button>
       )}
     </section>
+  );
+}
+
+function KategorieWahl({ value, onChange }: { value: Kategorie; onChange: (k: Kategorie) => void }) {
+  return (
+    <div className="field">
+      <span className="label">Punkte für</span>
+      <div className="grid3" style={{ gap: 6 }}>
+        {KATS.map((k) => (
+          <button key={k} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 52, lineHeight: 1.2 }} aria-pressed={value === k} onClick={() => onChange(k)}>
+            {k === 'beide' ? 'Beides (je ½)' : KATEGORIE_NAME[k]}
+          </button>
+        ))}
+      </div>
+      <span className="small muted">1 Punkt pro Satz. Bei „Beides“ je ein halber Punkt für Gesundheit und Bouldern.</span>
+    </div>
   );
 }

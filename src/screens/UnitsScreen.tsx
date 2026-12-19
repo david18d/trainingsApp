@@ -1,30 +1,31 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, newId, withDefaults } from '../db';
-import { resolveItem, unitAvailable, zielText } from '../logic/phase';
+import { db, newId } from '../db';
+import { zielText } from '../logic/plan';
+import { berechnePunkte } from '../logic/points';
+import { ExerciseList } from '../components/ExerciseList';
+import { PunkteChips } from '../components/Punkte';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
-import { KATEGORIE_NAME, PHASE_NAME, type Exercise, type Kategorie, type Unit, type UnitItem } from '../types';
+import { KATEGORIE_NAME, type Exercise, type Unit, type UnitItem } from '../types';
 
 export function UnitsScreen() {
   const app = useApp();
   const data = useLiveQuery(async () => ({
     units: await db.units.orderBy('reihenfolge').toArray(),
-    exercises: await db.exercises.toArray(),
-    settings: withDefaults(await db.settings.get('main'))
+    exercises: await db.exercises.toArray()
   }), []);
   if (!data) return <div className="screen" />;
-  const { units, exercises, settings } = data;
-  const phase = settings.aktuellePhase;
+  const { units, exercises } = data;
 
   const copy = async (u: Unit) => {
     const max = Math.max(0, ...units.map((x) => x.reihenfolge));
     const id = newId();
-    const { abschluss, hinweis, abPhase, keinZirkel, fingerEinheit, dauerMin } = u;
+    const { abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin } = u;
     await db.units.put({
       id, name: `Kopie von ${u.name}`, vordefiniert: false, items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
-      abschluss, hinweis, abPhase, keinZirkel, fingerEinheit, dauerMin
+      abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin
     });
     app.push({ name: 'unitEdit', unitId: id });
   };
@@ -32,33 +33,31 @@ export function UnitsScreen() {
   const createEmpty = async () => {
     const max = Math.max(0, ...units.map((x) => x.reihenfolge));
     const id = newId();
-    await db.units.put({ id, name: 'Meine Einheit', vordefiniert: false, items: [], reihenfolge: max + 1, inRotation: false });
+    await db.units.put({ id, name: 'Mein Training', vordefiniert: false, items: [], reihenfolge: max + 1, inRotation: false });
     app.push({ name: 'unitEdit', unitId: id });
   };
 
   return (
     <div className="screen">
-      <h1>Einheiten</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Einheiten in der Rotation werden dir abwechselnd als „Nächste Einheit“ vorgeschlagen. Starten kannst du jede.</p>
+      <h1>Trainings</h1>
+      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Trainings in der Rotation werden dir abwechselnd als „Nächstes Training“ vorgeschlagen. Starten kannst du jedes.</p>
       {units.map((u) => {
-        const names = u.items
-          .map((i) => resolveItem(i, phase))
-          .map((v) => v && exercises.find((e) => e.id === v.exerciseId)?.name)
-          .filter(Boolean);
-        const frei = unitAvailable(u, phase);
+        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
+        const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
         return (
-          <section key={u.id} className="card stack" style={{ gap: 12, opacity: frei ? 1 : 0.6 }}>
+          <section key={u.id} className="card stack" style={{ gap: 12 }}>
             <div className="spread" style={{ alignItems: 'flex-start' }}>
               <div style={{ minWidth: 0 }}>
                 <h3 style={{ fontSize: 19 }}>{u.name}</h3>
                 <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>
-                  {frei ? `${names.length} ${names.length === 1 ? 'Übung' : 'Übungen'}: ${names.join(', ') || '–'}` : `ab Phase ${u.abPhase} (${PHASE_NAME[u.abPhase ?? 1]})`}
+                  {names.length} {names.length === 1 ? 'Übung' : 'Übungen'}: {names.join(', ') || '–'}
                 </p>
+                <div style={{ marginTop: 6 }}><PunkteChips punkte={punkte} /></div>
               </div>
               <span className={u.vordefiniert ? 'tag grey' : 'tag'}>{u.vordefiniert ? 'Vorlage' : 'Eigene'}</span>
             </div>
             <Switch checked={u.inRotation} onChange={(v) => db.units.update(u.id, { inRotation: v })} label="In der Rotation" />
-            <button className="btn" disabled={u.items.length === 0 || !frei} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
+            <button className="btn" disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
             <div className={u.vordefiniert ? 'stack' : 'grid2'}>
               {!u.vordefiniert && (
                 <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
@@ -68,7 +67,7 @@ export function UnitsScreen() {
           </section>
         );
       })}
-      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Neue leere Einheit</button>
+      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Eigenes Training erstellen</button>
     </div>
   );
 }
@@ -80,7 +79,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (!data) return <div className="screen" />;
   const { unit, exercises } = data;
-  if (!unit) return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Diese Einheit gibt es nicht mehr.</p></div>;
+  if (!unit) return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Dieses Training gibt es nicht mehr.</p></div>;
   if (unit.vordefiniert) {
     return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Vorlagen können nicht bearbeitet werden. Kopiere sie, um sie anzupassen.</p></div>;
   }
@@ -104,11 +103,10 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
     setAdding(false);
   };
 
-  const groups = (['ruecken_rumpf', 'kletterkraft', 'ausgleich'] as Kategorie[]).map((k) => ({ k, list: exercises.filter((e) => e.kategorie === k) }));
 
   return (
     <div className="screen">
-      <ScreenHeader title="Einheit bearbeiten" onBack={app.pop} />
+      <ScreenHeader title="Training bearbeiten" onBack={app.pop} />
       <div className="field">
         <label htmlFor="unit-name">Name</label>
         <NameInput initial={unit.name} onSave={(name) => save({ name })} />
@@ -124,11 +122,6 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
                 <div style={{ minWidth: 0 }}>
                   <h3>{ex?.name ?? 'Unbekannte Übung'}</h3>
                   <p className="small muted" style={{ marginTop: 2 }}>{ex ? KATEGORIE_NAME[ex.kategorie] : ''} · {zielText(item, ex)}</p>
-                  {item.weitere?.map((w) => (
-                    <p key={w.exerciseId} className="small muted" style={{ marginTop: 2 }}>
-                      ab Phase {w.phase}: {exercises.find((e) => e.id === w.exerciseId)?.name ?? '–'}
-                    </p>
-                  ))}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
                   <button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={18} /></button>
@@ -154,17 +147,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
       {adding ? (
         <section className="card stack">
           <div className="spread"><h3>Übung hinzufügen</h3><button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
-          {groups.map((g) => (
-            <div key={g.k} className="stack" style={{ gap: 6 }}>
-              <p className="small muted" style={{ fontWeight: 700, marginTop: 6 }}>{KATEGORIE_NAME[g.k]}</p>
-              {g.list.map((ex) => (
-                <button key={ex.id} className="link-row" style={{ background: 'var(--cream)', minHeight: 50 }} onClick={() => add(ex)}>
-                  <span className="grow">{ex.name}{ex.pausiert ? ' (pausiert)' : ''}</span>
-                  <Icon name="plus" size={20} />
-                </button>
-              ))}
-            </div>
-          ))}
+          <ExerciseList exercises={exercises} onPick={add} icon="plus" />
           <button className="btn ghost" onClick={() => app.push({ name: 'exerciseEdit' })}>Eigene Übung anlegen</button>
         </section>
       ) : (
@@ -180,7 +163,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
           </div>
         </div>
       ) : (
-        <button className="btn ghost" onClick={() => setConfirmDelete(true)}>Einheit löschen</button>
+        <button className="btn ghost" onClick={() => setConfirmDelete(true)}>Training löschen</button>
       )}
     </div>
   );
@@ -190,6 +173,6 @@ function NameInput({ initial, onSave }: { initial: string; onSave: (v: string) =
   const [value, setValue] = useState(initial);
   return (
     <input id="unit-name" className="input" value={value} onChange={(e) => setValue(e.target.value)}
-      onBlur={() => onSave(value.trim() || 'Meine Einheit')} />
+      onBlur={() => onSave(value.trim() || 'Mein Training')} />
   );
 }

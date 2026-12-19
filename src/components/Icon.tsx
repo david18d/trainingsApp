@@ -34,7 +34,8 @@ const PATHS: Record<string, string> = {
   restore: 'M12 21V9M7 14l5-5 5 5M5 3h14',
   moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
   info: 'M12 8h.01M11 12h1v5h1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
-  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4'
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'
 };
 
 export function Icon({ name, size = 24, stroke = 2.2 }: { name: string; size?: number; stroke?: number }) {

@@ -1,4 +1,4 @@
-import type { ParamWert, Phase, SchmerzVeraenderung } from '../types';
+import type { ParamWert, SchmerzVeraenderung } from '../types';
 
 export interface DraftSet {
   wdh?: number;
@@ -9,7 +9,6 @@ export interface DraftSet {
 }
 
 export interface DraftEntry {
-  /** Die Übung, die in diesem Slot gemacht wird (je nach Phase) */
   exerciseId: string;
   sets: DraftSet[];
   feedback?: SchmerzVeraenderung;
@@ -27,8 +26,6 @@ export interface Draft {
   /** Zirkel: aktuelle Runde (Satz-Index), 0-basiert */
   round: number;
   mode: 'normal' | 'zirkel';
-  /** Trainingsphase beim Start der Einheit */
-  trainingsPhase: Phase;
   phase: 'start' | 'sets' | 'feedback' | 'abschluss' | 'summary';
   entries: Record<number, DraftEntry>;
   abschluss?: Record<string, boolean>;
@@ -41,7 +38,7 @@ export function loadDraft(): Draft | null {
     const raw = localStorage.getItem(KEY);
     const d = raw ? (JSON.parse(raw) as Draft) : null;
     // Entwürfe aus älteren Versionen verwerfen
-    if (d && (!d.mode || !d.trainingsPhase)) {
+    if (d && (!d.mode || !Object.values(d.entries ?? {}).every((e) => e.exerciseId))) {
       localStorage.removeItem(KEY);
       return null;
     }

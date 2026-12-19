@@ -1,5 +1,5 @@
 // Reine Regel-Logik ohne Datenbank – gut testbar.
-import type { Exercise, Messart, PainLog, Phase, Session, SessionEintrag, Settings, Unit, WeekStatus } from '../types';
+import type { Exercise, Messart, PainLog, Session, SessionEintrag, Settings, Unit, WeekStatus } from '../types';
 import { addDays, dayKey, monthKey, weekStart } from './dates';
 
 export function sessionDay(s: Session): string {
@@ -94,8 +94,8 @@ export function jokerAvailable(statuses: WeekStatus[], settings: Settings, today
 }
 
 /** Feste Rotation A → B → A …; startet nach der zuletzt trainierten Rotations-Einheit. */
-export function nextUnit(units: Unit[], sessions: Session[], phase: Phase = 1): Unit | undefined {
-  const rotation = units.filter((u) => u.inRotation && (u.abPhase ?? 1) <= phase).sort((a, b) => a.reihenfolge - b.reihenfolge);
+export function nextUnit(units: Unit[], sessions: Session[]): Unit | undefined {
+  const rotation = units.filter((u) => u.inRotation).sort((a, b) => a.reihenfolge - b.reihenfolge);
   if (rotation.length === 0) return undefined;
   const last = [...sessions]
     .sort((a, b) => b.datum.localeCompare(a.datum))
@@ -195,4 +195,20 @@ export function hasPainFreeWeek(painLogs: PainLog[], today: string): boolean {
     if (logs.length >= 5 && logs.every((p) => p.stufe <= 2)) return true;
   }
   return false;
+}
+
+/**
+ * Abgeschlossene Wochen in Folge (bis zur letzten vollen Woche), in denen der Tagesschmerz
+ * höchstens `max` war – mit mindestens `minEintraege` Einträgen pro Woche.
+ */
+export function schmerzarmeWochen(painLogs: PainLog[], today: string, max = 2, minEintraege = 4): number {
+  let w = addDays(weekStart(today), -7);
+  let n = 0;
+  for (;;) {
+    const end = addDays(w, 6);
+    const logs = painLogs.filter((p) => p.datum >= w && p.datum <= end);
+    if (logs.length < minEintraege || logs.some((p) => p.stufe > max)) return n;
+    n++;
+    w = addDays(w, -7);
+  }
 }

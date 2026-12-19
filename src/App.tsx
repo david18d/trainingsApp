@@ -17,7 +17,7 @@ import { SettingsScreen } from './screens/SettingsScreen';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'start', label: 'Start', icon: 'home' },
-  { id: 'einheiten', label: 'Einheiten', icon: 'list' },
+  { id: 'einheiten', label: 'Trainings', icon: 'list' },
   { id: 'verlauf', label: 'Verlauf', icon: 'chart' },
   { id: 'erfolge', label: 'Erfolge', icon: 'trophy' },
   { id: 'mehr', label: 'Mehr', icon: 'more' }
