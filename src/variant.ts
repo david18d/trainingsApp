@@ -27,8 +27,6 @@ export interface TestDef {
   /** Für art 'stufe' / 'grad': Namen der Stufen (Index = Wert) */
   stufen?: string[];
   kategorie: string;
-  /** Einordnung in Boulder-Grade: Stützpunkte [Testwert, Grad-Index] und wie gut die Daten dazu sind */
-  niveau?: { stuetzen: [number, number][]; datenlage: 'gut' | 'mittel' | 'grob'; quelle?: string };
 }
 
 export interface Variant {
@@ -56,8 +54,6 @@ export interface Variant {
   /** Erfassung bei Messart „routen“ */
   routen: { param: 'schmerz' | 'grad'; einzahl: string; mehrzahl: string; knopf: string; skala?: (exName: string) => string[] };
   tests: TestDef[];
-  /** Grad-Skala für die Einordnung der Tests und Anteil der Boulderer, die einen Grad schaffen ([Grad-Index, Top-%]) */
-  niveau?: { grade: string[]; top: [number, number][] };
   geraet: string;
 }
 

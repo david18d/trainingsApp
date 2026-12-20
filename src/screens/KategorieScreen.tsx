@@ -8,7 +8,6 @@ import { PunkteBalken } from '../components/Punkte';
 import { dayKey, formatShort, weekStart } from '../logic/dates';
 import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, punkteVerlauf, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
-import { gradName, niveauGesamt, testGrad } from '../logic/niveau';
 import { GRUPPEN } from '../variants/locked/units';
 import { V } from '../variant';
 import type { Exercise, Unit } from '../types';
@@ -41,7 +40,6 @@ export function KategorieScreen({ art }: { art: string }) {
   const verlauf = punkteVerlauf(sessions, exercises, today, 12).map((w) => ({ label: formatShort(w.woche), punkte: { [art]: w.punkte[art] ?? 0 } }));
 
   const passendeTests = V.tests.filter((t) => t.kategorie === art).map((def) => ({ def, verlauf: testVerlauf(def, tests) }));
-  const niveau = V.niveau ? niveauGesamt(passendeTests.map((t) => t.def), tests).gesamt : null;
 
   // Trainings mit Anteil an dieser Kategorie: Favoriten zuerst, dann nach Anteil
   const trainings = units
@@ -80,16 +78,13 @@ export function KategorieScreen({ art }: { art: string }) {
 
       {passendeTests.length > 0 && (
         <section className="stack" style={{ gap: 8 }}>
-          <div className="spread"><h2>Tests</h2>{niveau !== null && <span className="small" style={{ fontWeight: 700, color: farbe }}>Niveau ≈ {gradName(niveau)}</span>}</div>
+          <h2>Tests</h2>
           {passendeTests.map(({ def, verlauf: v }) => (
             <button key={def.id} className="link-row" onClick={() => app.push({ name: 'test', testId: def.id })}>
               <span className="grow" style={{ minWidth: 0 }}>
                 <span className="eyebrow" style={{ display: 'block' }}>{def.name}</span>
                 {v.length
-                  ? <span className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-                      <span className="display" style={{ fontWeight: 800, fontSize: 22 }}>{formatTestWert(def, v[v.length - 1].wert)}</span>
-                      {def.niveau && def.art !== 'grad' && <span className="small" style={{ fontWeight: 700, color: farbe }}>≈ {gradName(testGrad(def, v[v.length - 1].wert) ?? 0)}</span>}
-                    </span>
+                  ? <span className="display" style={{ fontWeight: 800, fontSize: 22 }}>{formatTestWert(def, v[v.length - 1].wert)}</span>
                   : <span className="muted" style={{ fontSize: 15 }}>Noch nicht getestet</span>}
               </span>
               {v.length > 1 && <Sparkline werte={v.map((x) => x.wert)} farbe={farbe} />}
