@@ -62,7 +62,7 @@ Viele fertige Trainings; du markierst deine mit ⭐ **Favorit**. Favoriten stehe
 | Wand | **Projekt-Session** | Projekt ausbouldern/einhängen, Züge isolieren | 60–120 min |
 | Wand | **Routen-Pyramide** | Vorstieg/Toprope aufsteigend bis Limit und zurück | 90 min |
 | Wand | **ARC / Volumen** | 20–30 min leicht durchgehend klettern, 2–3× | 60 min |
-| Core | **Front-Lever-Session** | Progression halten, Front-Lever-Rows, Negativ-freie Varianten | 30 min |
+| Core | **Front-Lever-Session** | Progression halten, Front-Lever-Rows, Tuck-Varianten | 30 min |
 | Core | **Core-Zirkel** | Toes to Bar, Scheibenwischer, Ab Wheel, Hollow Body | 30 min |
 | Antagonisten | **Antagonisten & Schulter** | Ringliegestütz, Dips, Schulterdrücken, Außenrotation, Y-T-W | 40 min |
 | Antagonisten | **Unterarm-Ausgleich** | Reverse Wrist Curls, Fingerstrecker Band, Pronation/Supination | 20 min |
