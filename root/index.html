@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>LOCKED</title>
+<meta http-equiv="refresh" content="0; url=./locked/">
+<script>
+  // Alte BackUp-Installation unter /trainingsApp/ abmelden, dann zu LOCKED.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('./').then((r) => { if (r && r.scope.endsWith('/trainingsApp/')) r.unregister(); });
+  location.replace('./locked/');
+</script>
+</head>
+<body><a href="./locked/">Weiter zu LOCKED</a></body>
+</html>

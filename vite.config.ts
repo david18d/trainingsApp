@@ -2,33 +2,19 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Zwei Apps aus einem Code: BackUp unter /trainingsApp/, LOCKED unter /trainingsApp/locked/.
-// `vite build` baut BackUp, `vite build --mode locked` baut LOCKED nach dist/locked.
-const ROOT = '/trainingsApp/';
-
-const APPS = {
-  backup: {
-    base: ROOT,
-    outDir: 'dist',
-    publicDir: 'public',
-    name: 'BackUp',
-    description: 'Rücken stärken, Kraft aufbauen, zurück an die Wand.',
-    farbe: '#FFF7EE',
-    statusBar: 'default'
-  },
-  locked: {
-    base: `${ROOT}locked/`,
-    outDir: 'dist/locked',
-    publicDir: 'public-locked',
-    name: 'LOCKED',
-    description: 'Klettertraining für Finger, Zug, Wand, Core, Antagonisten und Mobility.',
-    farbe: '#0B0D0E',
-    statusBar: 'black'
-  }
+// LOCKED, veröffentlicht unter https://david18d.github.io/trainingsApp/locked/
+// (Adresse bleibt, damit installierte Apps und ihre Daten erhalten bleiben).
+// Unter /trainingsApp/ liegt nur eine Weiterleitung (root/), siehe package.json „build“.
+const app = {
+  base: '/trainingsApp/locked/',
+  outDir: 'dist/locked',
+  name: 'LOCKED',
+  description: 'Klettertraining für Finger, Zug, Wand, Core, Antagonisten und Mobility.',
+  farbe: '#0B0D0E',
+  statusBar: 'black'
 } as const;
 
-export default defineConfig(({ mode }) => {
-  const app = mode === 'locked' ? APPS.locked : APPS.backup;
+export default defineConfig(() => {
 
   const html: Plugin = {
     name: 'app-html',
@@ -38,7 +24,6 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: app.base,
-    publicDir: app.publicDir,
     build: { outDir: app.outDir, emptyOutDir: true },
     plugins: [
       react(),
@@ -65,10 +50,7 @@ export default defineConfig(({ mode }) => {
           ]
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-          // BackUp darf die zweite App (unter /locked/) nicht abfangen
-          globIgnores: ['locked/**'],
-          navigateFallbackDenylist: mode === 'locked' ? [] : [/^\/trainingsApp\/locked\//]
+          globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
         }
       })
     ],

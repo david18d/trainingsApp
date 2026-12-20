@@ -29,10 +29,10 @@ describe('Vorlagen', () => {
 
 describe('Punkte', () => {
   const ex = (id: string, kategorie: Exercise['kategorie']) => ({ id, kategorie }) as Exercise;
-  const exercises = [ex('g', 'gesundheit'), ex('b', 'bouldern'), ex('x', 'beide')];
+  const exercises = [ex('g', 'finger'), ex('b', 'zug'), ex('x', 'finger+zug')];
   const e = (exerciseId: string, n: number) => ({ exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})) });
-  it('1 Punkt pro Satz, „beide“ halb/halb', () => {
-    expect(berechnePunkte([e('g', 4), e('b', 3), e('x', 4)], exercises)).toEqual({ gesundheit: 6, bouldern: 5 });
+  it('1 Punkt pro Satz, zwei Kategorien halb/halb', () => {
+    expect(berechnePunkte([e('g', 4), e('b', 3), e('x', 4)], exercises)).toEqual({ finger: 6, zug: 5, wand: 0, core: 0, anta: 0, mobility: 0 });
   });
   it('gespeicherte Punkte haben Vorrang', () => {
     const s = { punkte: { gesundheit: 1, bouldern: 2 }, eintraege: [e('g', 4)] } as unknown as Session;

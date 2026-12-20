@@ -1,9 +1,8 @@
-// Zwei Apps aus einem Code: BackUp (Rücken-Reha + Klettern) und LOCKED (Klettertraining 7b–8c).
-// Welche gebaut wird, entscheidet der Vite-Modus (`vite build --mode locked`).
+// LOCKED: Klettertraining 7b–8c. Die Variante-Struktur stammt aus der Zeit, als BackUp im selben Code lag
+// (BackUp liegt jetzt im Repository david18d/backup).
 import type { AchievementDef } from './logic/achievements';
 import type { SeedExercise } from './seed';
 import type { Kategorie, Unit } from './types';
-import { BACKUP } from './variants/backup';
 import { LOCKED } from './variants/locked';
 
 export interface PunkteArtDef {
@@ -62,7 +61,7 @@ export interface Variant {
   geraet: string;
 }
 
-export const V: Variant = import.meta.env.MODE === 'locked' ? LOCKED : BACKUP;
+export const V: Variant = LOCKED;
 
 /** Kategorie aus bis zu zwei Punkte-Arten, z. B. „finger+core“ */
 export function kategorieTeile(k: Kategorie | undefined): string[] {

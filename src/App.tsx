@@ -6,7 +6,6 @@ import type { Celebration } from './logic/engine';
 import { refresh } from './logic/engine';
 import { V } from './variant';
 import { loadDraft } from './screens/training-draft';
-import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { KategorieScreen } from './screens/KategorieScreen';
 import { PainScreen, PainDiaryScreen } from './screens/PainScreen';
@@ -120,7 +119,7 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
   return (
     <AppContext.Provider value={api}>
       <main style={{ display: top ? 'none' : undefined }}>
-        {tab === 'start' && (V.id === 'locked' ? <LockedStartScreen /> : <StartScreen />)}
+        {tab === 'start' && <LockedStartScreen />}
         {tab === 'tests' && <TestsScreen />}
         {tab === 'einheiten' && <UnitsScreen />}
         {tab === 'verlauf' && <HistoryScreen />}

@@ -1,37 +1,23 @@
-# BackUp
+# LOCKED
 
-Trainings-App (PWA) zum Aufbau von Rücken, Rumpf und Kletterkraft – mit Schmerztagebuch, Wochenzielen, Serien und Erfolgen. Alle Daten bleiben lokal auf dem Gerät (IndexedDB).
+Klettertraining (PWA) für Finger, Zug & Power, Wand, Core, Antagonisten und Mobility – mit Punkten, Levels, Tests samt Niveau-Einordnung und Erfolgen. Alle Daten bleiben lokal auf dem Gerät (IndexedDB).
 
-Die vollständige Spezifikation steht in [SPEC.md](SPEC.md).
+Live: `https://david18d.github.io/trainingsApp/locked/`
 
-## Entwicklung
+BackUp (Rücken + Klettern) war früher Teil dieses Repositorys und liegt jetzt in `david18d/backup`.
 
-```bash
+## Entwickeln
+
+```
 npm install
-npm run dev      # lokaler Server
-npm test         # Regel-Logik testen (Wochen, Serie, Joker, Pausieren)
-npm run build    # Produktions-Build nach dist/
+npm run dev
+npm test
+npm run build
 ```
 
-## Inhalte anpassen
+`npm run build` baut LOCKED nach `dist/locked/` und legt unter `dist/` eine Weiterleitung (`root/`) ab.
+Die Adresse `/trainingsApp/locked/` bitte nicht ändern: installierte Apps und ihre Daten hängen daran.
 
-Vordefinierte Übungen und Einheiten stehen in [`src/seed.ts`](src/seed.ts). Sie sind Platzhalter und sollten mit Physiotherapie/Arzt abgestimmt werden. Änderungen werden beim nächsten App-Start übernommen; die IDs bitte nicht ändern.
+## Veröffentlichen
 
-## Veröffentlichen (GitHub Pages)
-
-Jeder Push auf `main` baut die App und veröffentlicht sie über GitHub Actions unter
-`https://david18d.github.io/trainingsApp/`.
-
-Einmalig nötig: im Repository unter **Settings → Pages → Build and deployment → Source** „GitHub Actions“ auswählen.
-
-## Auf dem iPhone installieren
-
-1. Die Adresse oben in **Safari** öffnen.
-2. Teilen-Symbol → **Zum Home-Bildschirm**.
-3. BackUp vom Home-Bildschirm starten (Vollbild, funktioniert offline).
-
-## App-Icons neu erzeugen
-
-```bash
-npm run icons   # benötigt Playwright mit Chromium
-```
+Jeder Push auf `main` baut die App und veröffentlicht sie über GitHub Actions (GitHub Pages).

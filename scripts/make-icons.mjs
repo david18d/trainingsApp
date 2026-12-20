@@ -1,13 +1,8 @@
 // Renders the PNG app icons from the SVG designs with the preinstalled Chromium.
-// BackUp → public/, LOCKED → public-locked/.
+// LOCKED → public/.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 import { mkdirSync, writeFileSync } from 'node:fs';
-
-const backupGlyph = `<path d="M36 44 L56 24 L76 44" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="40" y="54" width="32" height="11" rx="5.5" fill="#fff"/>
-<rect x="36" y="70" width="40" height="11" rx="5.5" fill="#fff" opacity=".85"/>
-<rect x="32" y="86" width="48" height="11" rx="5.5" fill="#fff" opacity=".7"/>`;
 
 // Vorhängeschloss in Volt auf Schwarz
 const lockedGlyph = `<path d="M38 52 V40 a18 18 0 0 1 36 0 V52" fill="none" stroke="#C8F03C" stroke-width="10"/>
@@ -15,8 +10,7 @@ const lockedGlyph = `<path d="M38 52 V40 a18 18 0 0 1 36 0 V52" fill="none" stro
 <rect x="52" y="62" width="8" height="18" rx="4" fill="#0B0D0E"/>`;
 
 const APPS = [
-  { dir: 'public', bg: '#E2550B', glyph: backupGlyph, cy: 60 },
-  { dir: 'public-locked', bg: '#0B0D0E', glyph: lockedGlyph, cy: 62 }
+  { dir: 'public', bg: '#0B0D0E', glyph: lockedGlyph, cy: 62 }
 ];
 
 const svg = (app, scale, rx = 0) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" width="100%" height="100%">
