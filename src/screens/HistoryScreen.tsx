@@ -3,7 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Icon } from '../components/Icon';
 import { LineChart, painColors } from '../components/ui';
-import type { WochenStatusArt } from '../types';
+import type { Exercise, Session, Unit, WochenStatusArt } from '../types';
+import { useApp } from '../app-context';
+import { fortsetzenDraft } from './TrainingScreen';
+import { loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
 import { sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
@@ -23,6 +26,7 @@ export function HistoryScreen() {
   const [range, setRange] = useState<30 | 90>(30);
   const [exId, setExId] = useState<string>('');
   const [paramId, setParamId] = useState<string>('');
+  const [offen, setOffen] = useState<Session | null>(null);
   const data = useLiveQuery(async () => {
     const [sessions, painLogs, weeks, units, exercises] = await Promise.all([
       db.sessions.orderBy('datum').toArray(),
@@ -120,10 +124,11 @@ export function HistoryScreen() {
               </div>
               {V.id !== 'backup' && <div style={{ paddingLeft: 48 }}><PunkteChips punkte={wochenPunkte(sessions, exercises, w)} /></div>}
               {inWeek.map((x) => (
-                <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4 }}>
+                <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4, cursor: V.schmerz ? undefined : 'pointer' }}
+                  {...(V.schmerz ? {} : { role: 'button', tabIndex: 0, 'aria-label': `Training vom ${formatShort(sessionDay(x))} öffnen`, onClick: () => setOffen(x) })}>
                   <div className="spread">
                     <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? 'Training'}</span>
-                    <span className="muted">{formatDuration(x.dauer)} Min.</span>
+                    <span className="muted row" style={{ gap: 4 }}>{formatDuration(x.dauer)} Min.{!V.schmerz && <Icon name="chevron" size={16} />}</span>
                   </div>
                   <PunkteChips punkte={sessionPunkte(x, exercises)} />
                 </div>
@@ -132,6 +137,50 @@ export function HistoryScreen() {
           );
         })}
       </section>
+      {offen && <TrainingDetail s={offen} units={units} exercises={exercises} sessions={sessions} onClose={() => setOffen(null)} />}
+    </div>
+  );
+}
+
+/** LOCKED: gespeichertes Training ansehen und weitertrainieren. */
+function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session; units: Unit[]; exercises: Exercise[]; sessions: Session[]; onClose: () => void }) {
+  const app = useApp();
+  const unit = units.find((u) => u.id === s.unitId);
+  const laufend = loadDraft();
+  const anderesOffen = !!laufend && laufend.sessionId !== s.id;
+  const weiter = () => {
+    if (!unit) return;
+    saveDraft(laufend && laufend.sessionId === s.id ? laufend : fortsetzenDraft(s, unit, exercises, sessions));
+    onClose();
+    app.push({ name: 'training', unitId: unit.id });
+  };
+  return (
+    <div className="celebrate-backdrop" onClick={onClose}>
+      <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none', textAlign: 'left', alignItems: 'stretch' }}>
+        <div>
+          <h2 id="detail-title">{unit?.name ?? 'Training'}</h2>
+          <p className="muted small">{formatShort(sessionDay(s))} · {formatDuration(s.dauer)} Min.</p>
+        </div>
+        <div className="stack small" style={{ gap: 6 }}>
+          {s.eintraege.map((e, i) => {
+            const ex = exercises.find((x) => x.id === e.exerciseId);
+            const n = e.saetze.length;
+            return (
+              <div key={i} className="spread">
+                <span>{ex?.name ?? 'Übung'}</span>
+                <span className="muted">{n} {ex?.messart === 'routen' ? V.routen.mehrzahl : n === 1 ? 'Satz' : 'Sätze'}</span>
+              </div>
+            );
+          })}
+        </div>
+        {unit && anderesOffen && <p className="notice warn small">Du hast noch ein anderes Training offen. Das wird dabei verworfen.</p>}
+        {unit ? (
+          <button className="btn" onClick={weiter}>Weitertrainieren</button>
+        ) : (
+          <p className="muted small">Dieses Training gibt es nicht mehr, deshalb kannst du hier nicht weitermachen.</p>
+        )}
+        <button className="btn ghost" onClick={onClose}>Schließen</button>
+      </div>
     </div>
   );
 }

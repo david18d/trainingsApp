@@ -1,4 +1,4 @@
-import type { Gefuehl, ParamWert, SchmerzVeraenderung } from '../types';
+import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag } from '../types';
 import { V } from '../variant';
 
 export interface DraftSet {
@@ -31,6 +31,12 @@ export interface Draft {
   phase: 'start' | 'sets' | 'feedback' | 'abschluss' | 'summary';
   entries: Record<number, DraftEntry>;
   abschluss?: Record<string, boolean>;
+  /** Weitertrainieren: ein schon gespeichertes Training wird ergänzt statt neu angelegt */
+  sessionId?: string;
+  datum?: string;
+  dauerVorher?: number;
+  /** Einträge des alten Trainings, die zu keiner Übung des Trainings mehr passen */
+  extra?: SessionEintrag[];
 }
 
 const KEY = `${V.speicher}-training-draft`;

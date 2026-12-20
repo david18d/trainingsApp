@@ -98,7 +98,9 @@ export interface SaveResult {
 
 export async function saveSession(session: Session): Promise<SaveResult> {
   const settings = await getSettings();
-  const [previous, exercises] = await Promise.all([db.sessions.toArray(), db.exercises.toArray()]);
+  const [alle, exercises] = await Promise.all([db.sessions.toArray(), db.exercises.toArray()]);
+  // Beim Weitertrainieren ersetzt das Training seine alte Fassung
+  const previous = alle.filter((s) => s.id !== session.id);
   const celebrations: Celebration[] = [];
 
   for (const pb of newPersonalBests(session, previous, exercises)) {

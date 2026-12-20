@@ -8,7 +8,7 @@ import { NumField, PainSlider, Ring } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, zielText } from '../logic/plan';
-import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
+import { berechnePunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
 import { V } from '../variant';
 import {
@@ -85,6 +85,38 @@ function newDraft(unit: Unit, exercises: Exercise[], sessions: Session[]): Draft
     entries[i] = { exerciseId: v.exerciseId, sets: initialSets(v, ex, last), werte: { ...(last?.werte ?? {}) } };
   });
   return { unitId: unit.id, startedAt: Date.now(), current: 0, round: 0, mode: 'normal', phase: 'start', entries };
+}
+
+/** Ein gespeichertes Training wieder öffnen, um daran weiterzumachen. */
+export function fortsetzenDraft(s: Session, unit: Unit, exercises: Exercise[], sessions: Session[]): Draft {
+  const rest = [...s.eintraege];
+  const andere = sessions.filter((x) => x.id !== s.id);
+  const entries: Draft['entries'] = {};
+  unit.items.forEach((item, i) => {
+    const ex = exercises.find((e) => e.id === item.exerciseId);
+    if (!ex) return;
+    const k = rest.findIndex((e) => e.exerciseId === item.exerciseId);
+    const alt = k >= 0 ? rest.splice(k, 1)[0] : undefined;
+    if (!alt) {
+      const last = lastEntry(item.exerciseId, andere);
+      entries[i] = { exerciseId: item.exerciseId, sets: initialSets(item, ex, last), werte: { ...(last?.werte ?? {}) } };
+      return;
+    }
+    const done: DraftSet[] = alt.saetze.map((x) => ({ ...x, done: true }));
+    const sets = [...done, ...initialSets(item, ex, alt).slice(done.length)];
+    const fertig = ex.messart === 'routen' || done.length >= item.saetze;
+    entries[i] = {
+      exerciseId: item.exerciseId, sets, werte: { ...(alt.werte ?? {}) },
+      ...(alt.gefuehl ? { gefuehl: alt.gefuehl } : {}),
+      ...(alt.schmerzWert !== undefined ? { schmerzWert: alt.schmerzWert } : {}),
+      ...(fertig ? { feedback: alt.schmerzVeraenderung ?? 'gleich' } : {})
+    };
+  });
+  const idx = unit.items.map((_, i) => i).filter((i) => entries[i]);
+  return {
+    unitId: unit.id, startedAt: Date.now(), current: idx.find((i) => !entries[i].feedback) ?? idx[0] ?? 0, round: 0,
+    mode: 'normal', phase: 'sets', entries, sessionId: s.id, datum: s.datum, dauerVorher: s.dauer, extra: rest
+  };
 }
 
 /** Nächster offener Schritt im Zirkel: Runde für Runde je ein Satz jeder Übung. */
@@ -218,6 +250,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         ...(e.werte && Object.keys(e.werte).length ? { werte: e.werte } : {})
       });
     }
+    eintraege.push(...(draft.extra ?? []));
     clearDraft();
     if (eintraege.length === 0) {
       setResult('empty');
@@ -225,17 +258,21 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     }
     const abschlussSchritte = unit.abschluss ? sichtbareSchritte(unit.abschluss, settings) : [];
     const session: Session = {
-      id: newId(),
-      datum: new Date().toISOString(),
+      id: draft.sessionId ?? newId(),
+      datum: draft.datum ?? new Date().toISOString(),
       unitId: unit.id,
       eintraege,
-      dauer: Math.round((Date.now() - draft.startedAt) / 1000),
+      dauer: (draft.dauerVorher ?? 0) + Math.round((Date.now() - draft.startedAt) / 1000),
       modus: draft.mode,
       ...(unit.abschluss ? { abschlussErledigt: abschlussSchritte.length > 0 && abschlussSchritte.every((s) => draft.abschluss?.[s.id]) } : {})
     };
     const vorher = gesamtPunkte(sessions, exercises);
+    const alt = sessions.find((x) => x.id === draft.sessionId);
+    const altPunkte = alt ? sessionPunkte(alt, exercises) : {};
     const res = await saveSession(session);
-    setGewinn({ punkte: session.punkte ?? berechnePunkte(eintraege, exercises), vorher });
+    const neu = session.punkte ?? berechnePunkte(eintraege, exercises);
+    // Beim Weitertrainieren nur den Zuwachs zeigen
+    setGewinn({ punkte: Object.fromEntries(Object.entries(neu).map(([k, v]) => [k, Math.max(0, v - (altPunkte[k] ?? 0))])), vorher });
     setResult(res);
     app.celebrate(res.celebrations);
   };
@@ -580,7 +617,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             {hasDone(draft) && (
               <button className="btn secondary" onClick={() => update((d) => ({ ...d, phase: 'summary' }))}>Jetzt beenden und speichern</button>
             )}
-            <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>Training verwerfen</button>
+            <button className="btn ghost" onClick={() => { clearDraft(); app.pop(); }}>{draft.sessionId ? 'Neue Sätze verwerfen' : 'Training verwerfen'}</button>
           </div>
         </div>
       )}
