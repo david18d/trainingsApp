@@ -166,7 +166,10 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         return d;
       }
     } else {
-      const nextIdx = activeIdx.slice(activeIdx.indexOf(d.current) + 1).find((i) => !d.entries[i].skipped);
+      // Nächste offene Übung nach der aktuellen, danach von vorn (wichtig, wenn frei gesprungen wurde)
+      const k = activeIdx.indexOf(d.current);
+      const offen = (i: number) => !d.entries[i].skipped && !d.entries[i].feedback;
+      const nextIdx = activeIdx.slice(k + 1).find(offen) ?? activeIdx.slice(0, k).find(offen);
       if (nextIdx !== undefined) {
         d.current = nextIdx;
         d.phase = 'sets';
@@ -312,6 +315,24 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     window.scrollTo(0, 0);
   };
 
+  /** Frei zu einer anderen Übung springen (LOCKED). */
+  const springe = (i: number) => {
+    if (i === draft.current && draft.phase === 'sets') return;
+    setSatzPause(null);
+    update((d) => {
+      const e = d.entries[i];
+      e.skipped = false;
+      d.current = i;
+      if (d.mode === 'zirkel') {
+        const r = e.sets.findIndex((x) => !x.done);
+        d.round = r >= 0 ? r : Math.max(0, e.sets.length - 1);
+      }
+      d.phase = 'sets';
+      return d;
+    });
+    window.scrollTo(0, 0);
+  };
+
   const skip = () => {
     if (doneCount > 0) {
       update((d) => ({ ...d, phase: 'feedback' }));
@@ -343,12 +364,31 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           ) : (
             <div className="segments" style={{ gridTemplateColumns: `repeat(${activeIdx.length}, minmax(0, 1fr))` }}>
               {activeIdx.map((i, k) => (
-                <span key={i} style={{ background: k < pos ? 'var(--orange)' : k === pos ? 'var(--accent-2)' : undefined }} />
+                <span key={i} style={{ background: (V.schmerz ? k < pos : !!draft.entries[i].feedback || draft.entries[i].skipped) ? 'var(--orange)' : k === pos ? 'var(--accent-2)' : undefined }} />
               ))}
             </div>
           )}
         </div>
       </div>
+
+      {!V.schmerz && activeIdx.length > 1 && (
+        <div className="row chip-scroll" style={{ gap: 8 }} role="group" aria-label="Zu Übung springen">
+          {activeIdx.map((i, k) => {
+            const e = draft.entries[i];
+            const fertig = !!e.feedback;
+            const n = e.sets.filter((x) => x.done).length;
+            return (
+              <button key={i} className="chip" aria-pressed={i === draft.current} onClick={() => springe(i)}
+                ref={i === draft.current ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'center' }) : undefined}
+                style={{ minHeight: 40, fontSize: 13, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none', opacity: e.skipped && i !== draft.current ? 0.5 : 1 }}>
+                {fertig ? <Icon name="check" size={14} stroke={3} /> : <span style={{ fontWeight: 800 }}>{k + 1}</span>}
+                <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>{exById(e.exerciseId)?.name}</span>
+                {e.sets.length > 0 && !fertig && <span style={{ opacity: 0.7 }}>{n}/{e.sets.length}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div>
         <span className="row" style={{ gap: 10 }}>
