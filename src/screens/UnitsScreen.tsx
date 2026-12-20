@@ -6,6 +6,7 @@ import { zielText } from '../logic/plan';
 import { berechnePunkte } from '../logic/points';
 import { ExerciseList } from '../components/ExerciseList';
 import { PunkteChips } from '../components/Punkte';
+import { UebungenListe } from '../components/UebungenListe';
 import { IntensitaetBalken } from '../components/Intensitaet';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
@@ -84,6 +85,7 @@ function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exerc
   const app = useApp();
   const favs = units.filter((u) => u.inRotation).length;
   const [filter, setFilter] = useState<string>(() => (favs > 0 ? 'fav' : 'alle'));
+  const [offen, setOffen] = useState<string | null>(null);
   const gruppen = [...GRUPPEN, { id: 'eigene', name: 'Eigene' }];
   const sichtbar = units.filter((u) => filter === 'alle' || (filter === 'fav' ? u.inRotation : (u.gruppe ?? 'eigene') === filter));
   return (
@@ -103,13 +105,16 @@ function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exerc
       {sichtbar.map((u) => {
         const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
         const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
+        const auf = offen === u.id;
         return (
           <section key={u.id} className="card stack" style={{ gap: 10 }}>
             <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0, flex: 1 }} onClick={() => u.items.length && app.push({ name: 'training', unitId: u.id })}>
+              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0, flex: 1 }} aria-expanded={auf} aria-label={`Übungen von ${u.name}`}
+                onClick={() => u.items.length && setOffen(auf ? null : u.id)}>
                 <span className="eyebrow">{GRUPPEN_NAME[u.gruppe ?? ''] ?? 'Eigenes'}{u.dauerMin ? ` · ${u.dauerMin} min` : ''}</span>
                 <h3 className="display" style={{ fontSize: 22, textTransform: 'uppercase', marginTop: 2 }}>{u.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>{names.join(' · ') || 'Noch keine Übungen'}</p>
+                {!auf && <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>{names.join(' · ') || 'Noch keine Übungen'}</p>}
+                {u.items.length > 0 && <p className="small" style={{ marginTop: 4, color: 'var(--orange)', fontWeight: 600 }}>{auf ? 'Übungen zuklappen ▴' : `${u.items.length} ${u.items.length === 1 ? 'Übung' : 'Übungen'} ansehen ▾`}</p>}
               </button>
               <button className="icon-btn" aria-label={u.inRotation ? `${u.name} aus Favoriten entfernen` : `${u.name} als Favorit markieren`} aria-pressed={u.inRotation}
                 style={{ background: 'transparent', color: u.inRotation ? 'var(--orange)' : 'var(--soft)' }}
@@ -117,6 +122,7 @@ function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exerc
                 <Icon name="star" size={26} filled={u.inRotation} />
               </button>
             </div>
+            {auf && <UebungenListe unit={u} exercises={exercises} />}
             <PunkteChips punkte={punkte} />
             <div className="row" style={{ gap: 8 }}>
               <button className="btn small" style={{ flex: 1 }} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
