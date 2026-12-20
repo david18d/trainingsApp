@@ -651,6 +651,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
 }) {
   const app = useApp();
   const [mode, setMode] = useState<Draft['mode']>('normal');
+  const [offen, setOffen] = useState<number | null>(null);
   const finger = unit.fingerEinheit ? fingerWarnung(units, sessions).text : null;
 
   return (
@@ -677,13 +678,20 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
             {unit.items.map((v, i) => {
               const ex = exById(v.exerciseId);
               const aktiv = activeIdx.includes(i);
+              const erklaerbar = !V.schmerz && !!ex?.beschreibung;
+              const auf = erklaerbar && offen === i;
               return (
-                <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5 }}>
-                  <span style={{ fontWeight: 700, fontSize: 17 }}>{ex?.name ?? 'Unbekannte Übung'}{ex?.pausiert ? ' · pausiert' : ''}</span>
+                <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5, cursor: erklaerbar ? 'pointer' : undefined }}
+                  {...(erklaerbar ? { role: 'button', tabIndex: 0, 'aria-expanded': auf, onClick: () => setOffen(auf ? null : i) } : {})}>
+                  <span className="spread" style={{ gap: 8, alignItems: 'flex-start' }}>
+                    <span style={{ fontWeight: 700, fontSize: 17 }}>{ex?.name ?? 'Unbekannte Übung'}{ex?.pausiert ? ' · pausiert' : ''}</span>
+                    {erklaerbar && <span style={{ color: 'var(--soft)', display: 'flex', transform: auf ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform .15s', marginTop: 2 }}><Icon name="chevron" size={16} /></span>}
+                  </span>
                   <span className="row small muted" style={{ gap: 8, flexWrap: 'wrap' }}>
                     {zielText(v, ex)}{ex ? ` · ${V.kategorieName(ex.kategorie)}` : ''}
                     {ex && <IntensitaetBalken wert={ex.intensitaet} />}
                   </span>
+                  {auf && <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>}
                 </div>
               );
             })}
