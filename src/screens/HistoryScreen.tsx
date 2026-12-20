@@ -8,7 +8,7 @@ import { useApp } from '../app-context';
 import { fortsetzenDraft } from './TrainingScreen';
 import { loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
-import { sessionDay } from '../logic/rules';
+import { hantelVon, sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
 import { punkteVerlauf, sessionPunkte, wochenPunkte } from '../logic/points';
 import { PunkteBalken, PunkteChips, PunkteLegende } from '../components/Punkte';
@@ -27,6 +27,7 @@ export function HistoryScreen() {
   const [exId, setExId] = useState<string>('');
   const [paramId, setParamId] = useState<string>('');
   const [offen, setOffen] = useState<Session | null>(null);
+  const [hantelSel, setHantelSel] = useState<string | null>(null);
   const data = useLiveQuery(async () => {
     const [sessions, painLogs, weeks, units, exercises] = await Promise.all([
       db.sessions.orderBy('datum').toArray(),
@@ -48,9 +49,13 @@ export function HistoryScreen() {
   const selected = trained.find((e) => e.id === exId) ?? trained[0];
   const numParams = selected ? paramsOf(selected).filter((p) => p.typ === 'zahl') : [];
   const param = numParams.find((p) => p.id === paramId) ?? numParams[0];
+  // Kurz-/Langhantel getrennt; Standard: zuletzt benutzte
+  const exEintraege = selected ? sessions.flatMap((s) => s.eintraege.filter((x) => x.exerciseId === selected.id)) : [];
+  const hanteln = [...new Set(exEintraege.map(hantelVon))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
+  const hantel = hantelSel !== null && hanteln.includes(hantelSel) ? hantelSel : exEintraege.length ? hantelVon(exEintraege[exEintraege.length - 1]) : '';
   const exPoints = selected && param
     ? sessions.flatMap((s) => {
-        const entry = s.eintraege.find((x) => x.exerciseId === selected.id);
+        const entry = s.eintraege.find((x) => x.exerciseId === selected.id && hantelVon(x) === hantel);
         const value = entry ? paramScore(entry, param) : undefined;
         return value === undefined ? [] : [{ label: formatShort(sessionDay(s)), value }];
       })
@@ -89,7 +94,7 @@ export function HistoryScreen() {
           <p className="muted">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>
         ) : (
           <>
-            <select className="input" aria-label="Übung auswählen" value={selected?.id} onChange={(e) => { setExId(e.target.value); setParamId(''); }}>
+            <select className="input" aria-label="Übung auswählen" value={selected?.id} onChange={(e) => { setExId(e.target.value); setParamId(''); setHantelSel(null); }}>
               {trained.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
             </select>
             {numParams.length > 1 && (
@@ -99,7 +104,14 @@ export function HistoryScreen() {
                 ))}
               </div>
             )}
-            <p className="small muted">{exUnit}</p>
+            {hanteln.length > 1 && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Hantel">
+                {hanteln.map((h) => (
+                  <button key={h} className="chip" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={h === hantel} onClick={() => setHantelSel(h)}>{h || 'Ohne Angabe'}</button>
+                ))}
+              </div>
+            )}
+            <p className="small muted">{exUnit}{hantel && hanteln.length > 1 ? ` · ${hantel}` : ''}</p>
             <LineChart points={exPoints} emptyText="Noch keine Werte." />
           </>
         )}
