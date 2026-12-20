@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Achievement, Exercise, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
+import type { Achievement, Exercise, ParamDef, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
 import { V } from './variant';
 import { dayKey } from './logic/dates';
 
@@ -66,6 +66,13 @@ export function newId(): string {
 }
 
 /** Legt beim ersten Start Einstellungen und Vorlagen an; ergänzt neue Vorlagen bei Updates. */
+/** Parameter, die nachträglich zu Vorlagen dazukamen, auch bei schon angelegten Übungen ergänzen. */
+const NEUE_PARAMS = ['hantel'];
+function mitNeuenParams(aktuell: ParamDef[] | undefined, seed: ParamDef[] | undefined): ParamDef[] | undefined {
+  const neu = (seed ?? []).filter((p) => NEUE_PARAMS.includes(p.id) && !(aktuell ?? []).some((a) => a.id === p.id));
+  return neu.length ? [...(aktuell ?? []), ...neu] : aktuell;
+}
+
 export async function ensureSeed(): Promise<void> {
   const SEED_EXERCISES = V.exercises;
   const SEED_UNITS = V.units;
@@ -86,7 +93,7 @@ export async function ensureSeed(): Promise<void> {
           kategorie: existing.kategorieGeaendert ? existing.kategorie : e.kategorie,
           intensitaet: existing.intensitaetGeaendert ? existing.intensitaet : e.intensitaet,
           messart: e.messart,
-          parameter: existing.parameter ?? e.parameter
+          parameter: existing.parameterGeaendert ? existing.parameter : mitNeuenParams(existing.parameter ?? e.parameter, e.parameter)
         });
       }
     }

@@ -69,7 +69,9 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   const save = async () => {
     if (!form.name.trim()) return;
-    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert,
+    const ids = (ps: ParamDef[] | undefined) => (ps ?? []).map((p) => p.id).sort().join(',');
+    const paramGeaendert = !!existing && ids(paramsOf(existing)) !== ids(form.parameter);
+    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, parameterGeaendert: paramGeaendert || existing?.parameterGeaendert, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert,
       intensitaet: form.intensitaet, intensitaetGeaendert: existing?.intensitaet !== form.intensitaet || existing?.intensitaetGeaendert });
     else await db.exercises.put({ ...form, name: form.name.trim() });
     app.pop();

@@ -12,7 +12,8 @@ export const PARAM_KATALOG: ParamDef[] = [
   { id: 'band', name: 'Bandstärke', einheit: '', typ: 'text', proSatz: false },
   { id: 'hoehe', name: 'Erhöhung', einheit: 'cm', typ: 'zahl', proSatz: false, schritt: 5 },
   { id: 'schmerz', name: 'Schmerz danach', einheit: '', typ: 'zahl', proSatz: true, schritt: 1 },
-  { id: 'grad', name: 'Grad', einheit: '', typ: 'text', proSatz: true }
+  { id: 'grad', name: 'Grad', einheit: '', typ: 'text', proSatz: true },
+  { id: 'hantel', name: 'Hantel', einheit: '', typ: 'auswahl', proSatz: false, optionen: ['Kurzhantel', 'Langhantel'] }
 ];
 
 export function katalog(id: string): ParamDef {

@@ -12,7 +12,7 @@ export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
 export type WochenStatusArt = 'erreicht' | 'schmerzwoche' | 'joker' | 'verpasst';
 
-export type ParamTyp = 'zahl' | 'text';
+export type ParamTyp = 'zahl' | 'text' | 'auswahl';
 
 /** Ein Wert, der bei einer Übung erfasst wird (z. B. Leistentiefe in mm). */
 export interface ParamDef {
@@ -23,6 +23,8 @@ export interface ParamDef {
   /** true: pro Satz eintragen, false: einmal pro Übung */
   proSatz: boolean;
   schritt?: number;
+  /** Bei typ 'auswahl' */
+  optionen?: string[];
 }
 
 export type ParamWert = number | string;
@@ -40,6 +42,8 @@ export interface Exercise {
   parameter?: ParamDef[];
   /** Kategorie einer Vorlage selbst geändert – nicht mehr aus den Vorlagen überschreiben */
   kategorieGeaendert?: boolean;
+  /** Parameter-Auswahl selbst geändert */
+  parameterGeaendert?: boolean;
   intensitaet?: Intensitaet;
   /** Intensität einer Vorlage selbst geändert */
   intensitaetGeaendert?: boolean;

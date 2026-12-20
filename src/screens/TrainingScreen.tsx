@@ -910,6 +910,18 @@ function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exer
 
 /** Eingabe für einen Parameter, der einmal pro Übung gilt. */
 function ParamInput({ p, value, onChange }: { p: ParamDef; value: ParamWert | undefined; onChange: (v: ParamWert | undefined) => void }) {
+  if (p.typ === 'auswahl') {
+    return (
+      <div className="spread">
+        <span className="label">{p.name}</span>
+        <span className="row" style={{ gap: 6 }}>
+          {(p.optionen ?? []).map((o) => (
+            <button key={o} className="chip" style={{ minHeight: 38, fontSize: 14 }} aria-pressed={value === o} onClick={() => onChange(value === o ? undefined : o)}>{o}</button>
+          ))}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="spread">
       <span className="label">{p.name}</span>
@@ -942,6 +954,12 @@ function SetRow({ n, set, ex, current, onChange }: { n: number; set: DraftSet; e
               {p.typ === 'zahl' ? (
                 <NumField label={`Satz ${n} ${p.name}`} value={typeof v === 'number' ? v : undefined} step={p.schritt ?? 1}
                   onChange={(nv) => onChange(withSetValue(set, p.id, nv))} />
+              ) : p.typ === 'auswahl' ? (
+                <select className="num-input" style={{ width: 110 }} aria-label={`Satz ${n} ${p.name}`} value={typeof v === 'string' ? v : ''}
+                  onChange={(e) => onChange(withSetValue(set, p.id, e.target.value))}>
+                  <option value="">–</option>
+                  {(p.optionen ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
               ) : (
                 <input className="num-input" style={{ width: 90 }} aria-label={`Satz ${n} ${p.name}`} value={typeof v === 'string' ? v : ''}
                   onChange={(e) => onChange(withSetValue(set, p.id, e.target.value))} />
