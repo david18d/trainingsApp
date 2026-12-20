@@ -8,7 +8,8 @@ import { V, type TestDef } from '../variant';
 import { dayKey, formatShort } from '../logic/dates';
 import { saveTest } from '../logic/engine';
 import { besterWert, formatEingabe, formatTestWert, testVerlauf, testWert } from '../logic/tests';
-import { PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON } from '../logic/points';
+import { PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
+import { DATENLAGE_TEXT, formatTop, gradName, niveauGesamt, schwellen, testGrad, topProzent } from '../logic/niveau';
 import type { TestErgebnis } from '../types';
 
 /** Kleine Verlaufslinie für Karten. */
@@ -34,8 +35,45 @@ export function TestsScreen() {
     <div className="screen">
       <h1>Tests</h1>
       <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Teste alle 4–8 Wochen ausgeruht und gut aufgewärmt. So siehst du, ob dein Training wirkt.</p>
+      {V.niveau && <NiveauKarte tests={tests} />}
       {V.tests.map((def) => <TestKarte key={def.id} def={def} tests={tests} onOpen={() => app.push({ name: 'test', testId: def.id })} />)}
     </div>
+  );
+}
+
+/** Geschätztes Gesamtniveau aus den letzten Testergebnissen. */
+function NiveauKarte({ tests }: { tests: TestErgebnis[] }) {
+  const n = niveauGesamt(V.tests, tests);
+  if (n.gesamt === null) {
+    return (
+      <section className="card stack" style={{ gap: 6 }}>
+        <span className="eyebrow">Dein Niveau</span>
+        <p className="muted" style={{ fontSize: 15 }}>Mach einen Test, dann siehst du, auf welchem Boulder-Grad du ungefähr liegst.</p>
+      </section>
+    );
+  }
+  const top = topProzent(n.gesamt);
+  return (
+    <section className="card stack" style={{ gap: 12 }} aria-label="Dein Niveau">
+      <div className="spread" style={{ alignItems: 'flex-end' }}>
+        <span className="stack" style={{ gap: 2 }}>
+          <span className="eyebrow">Dein Niveau</span>
+          <span className="display" style={{ fontWeight: 800, fontSize: 44, lineHeight: 1, color: 'var(--orange-dark)' }}>≈ {gradName(n.gesamt)}</span>
+        </span>
+        <span className="stack" style={{ gap: 0, textAlign: 'right' }}>
+          <span className="display" style={{ fontWeight: 800, fontSize: 22 }}>{formatTop(top)}</span>
+          <span className="small muted">der Boulderer</span>
+        </span>
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {Object.entries(n.kategorien).map(([k, g]) => (
+          <span key={k} className="punkte-chip" style={{ background: PUNKTE_HELL[k], color: PUNKTE_FARBE[k] }}>
+            <Icon name={PUNKTE_ICON[k]} size={13} stroke={2.4} />{PUNKTE_NAME[k]} {gradName(g)}
+          </span>
+        ))}
+      </div>
+      <p className="small muted" style={{ lineHeight: 1.45 }}>Grobe Schätzung aus deinem letzten Ergebnis je Test{n.anzahl < 3 ? ' – je mehr Tests, desto genauer' : ''}. Max Hang, Klimmzug 2RM und deine Grade zählen stärker, weil es dazu gute Daten gibt.</p>
+    </section>
   );
 }
 
@@ -61,6 +99,9 @@ function TestKarte({ def, tests, onOpen }: { def: TestDef; tests: TestErgebnis[]
           </span>
         ) : (
           <span className="muted" style={{ fontSize: 15 }}>Noch nicht getestet</span>
+        )}
+        {letzter && def.niveau && def.art !== 'grad' && (
+          <span className="small" style={{ fontWeight: 700, color: PUNKTE_FARBE[def.kategorie] }}>≈ {gradName(testGrad(def, letzter.wert) ?? 0)}{def.niveau.datenlage === 'grob' ? <span className="muted" style={{ fontWeight: 400 }}> · grob</span> : null}</span>
         )}
         {best !== null && verlauf.length > 1 && <span className="small muted">Bestwert {formatTestWert(def, best)}</span>}
       </span>
@@ -134,6 +175,8 @@ export function TestEditScreen({ testId }: { testId: string }) {
         <button className="btn" onClick={speichern}>Speichern</button>
       </section>
 
+      {def.niveau && def.art !== 'grad' && <Einordnung def={def} wert={verlauf.length ? verlauf[verlauf.length - 1].wert : null} />}
+
       {verlauf.length > 0 && (
         <section className="card stack">
           <h2>Verlauf</h2>
@@ -156,5 +199,36 @@ export function TestEditScreen({ testId }: { testId: string }) {
         </section>
       )}
     </div>
+  );
+}
+
+/** Welcher Wert ungefähr welchem Boulder-Grad entspricht. */
+function Einordnung({ def, wert }: { def: TestDef; wert: number | null }) {
+  const n = def.niveau!;
+  const grad = wert === null ? null : testGrad(def, wert);
+  const zeilen = def.art === 'stufe' && def.stufen
+    ? def.stufen.map((s, k) => ({ links: s, rechts: gradName(testGrad(def, k) ?? 0) }))
+    : schwellen(def, [4, 8, 10, 12, 14]).map((x) => ({ links: x.grad, rechts: formatTestWert(def, x.wert) }));
+  return (
+    <section className="card stack" style={{ gap: 10 }}>
+      <div className="spread">
+        <h2>Einordnung</h2>
+        {grad !== null && <span className="display" style={{ fontWeight: 800, fontSize: 24, color: PUNKTE_FARBE[def.kategorie] }}>≈ {gradName(grad)}</span>}
+      </div>
+      <div className="stack" style={{ gap: 0 }}>
+        {zeilen.map((z, k) => (
+          <div key={z.links} className="spread" style={{ minHeight: 40, borderTop: k ? '1px solid var(--line)' : undefined }}>
+            <span>{z.links}</span><b>{z.rechts}</b>
+          </div>
+        ))}
+      </div>
+      <p className="small muted" style={{ lineHeight: 1.45 }}>
+        {n.datenlage === 'grob'
+          ? 'Grobe Schätzung – zu diesem Test gibt es kaum Vergleichsdaten. Zählt im Gesamtniveau schwächer.'
+          : `${DATENLAGE_TEXT[n.datenlage][0].toUpperCase()}${DATENLAGE_TEXT[n.datenlage].slice(1)}.`}
+        {n.quelle ? ` ${n.quelle}.` : ''}
+        {grad !== null ? ` Damit gehörst du ungefähr zu den ${formatTop(topProzent(grad))} der Boulderer.` : ''}
+      </p>
+    </section>
   );
 }

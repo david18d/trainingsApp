@@ -62,3 +62,37 @@ describe('Bestleistung nach Hantel getrennt', () => {
     expect(newPersonalBests(s(30), vorher, [ex])).toEqual([]);
   });
 });
+
+describe('Niveau-Einordnung', () => {
+  it('ordnet Testwerte in Grade ein', async () => {
+    const { interpol, topProzent, schwellen } = await import('../../logic/niveau');
+    const { LOCKED, LOCKED_TESTS } = await import('./index');
+    const st: [number, number][] = [[0, 0], [10, 10]];
+    expect(interpol(st, 5)).toBe(5);
+    expect(interpol(st, 20)).toBe(20);
+    // jeder Test außer Boulder/Route hat Stützpunkte, aufsteigend
+    for (const t of LOCKED_TESTS) {
+      expect(t.niveau, t.id).toBeTruthy();
+      const s = t.niveau!.stuetzen;
+      for (let i = 1; i < s.length; i++) { expect(s[i][0]).toBeGreaterThan(s[i - 1][0]); expect(s[i][1]).toBeGreaterThanOrEqual(s[i - 1][1]); }
+    }
+    const top = LOCKED.niveau!.top;
+    for (let i = 1; i < top.length; i++) expect(top[i][1]).toBeLessThan(top[i - 1][1]);
+    expect(topProzent(8, LOCKED.niveau)).toBe(15);
+    const maxhang = LOCKED_TESTS.find((t) => t.id === 'maxhang')!;
+    expect(schwellen(maxhang, [8], LOCKED.niveau).map((x) => x.wert)).toEqual([130]);
+  });
+
+  it('gewichtet gute Daten stärker', async () => {
+    const { niveauGesamt, gradName } = await import('../../logic/niveau');
+    const { LOCKED, LOCKED_TESTS } = await import('./index');
+    // Max Hang 130 % (7A, gut = 3), Toes to Bar 25 (8A, grob = 1)
+    const r = niveauGesamt(LOCKED_TESTS, [
+      { id: 'a', testId: 'maxhang', datum: '2026-01-01', wert: 21, koerpergewicht: 70 },
+      { id: 'b', testId: 'toes_to_bar', datum: '2026-01-01', wert: 25 }
+    ], LOCKED.niveau);
+    expect(r.gesamt).toBeCloseTo((8 * 3 + 14) / 4, 5);
+    expect(r.kategorien.core).toBe(14);
+    expect(gradName(r.gesamt!, LOCKED.niveau)).toBe('7B');
+  });
+});
