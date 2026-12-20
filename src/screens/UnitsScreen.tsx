@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, newId } from '../db';
+import { db, newId, loescheTraining } from '../db';
 import { zielText } from '../logic/plan';
 import { berechnePunkte } from '../logic/points';
 import { ExerciseList } from '../components/ExerciseList';
@@ -207,7 +207,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
       {adding ? (
         <section className="card stack">
           <div className="spread"><h3>Übung hinzufügen</h3><button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
-          <ExerciseList exercises={exercises} onPick={add} icon="plus" />
+          <ExerciseList exercises={exercises.filter((e) => !e.geloescht)} onPick={add} icon="plus" />
           <button className="btn ghost" onClick={() => app.push({ name: 'exerciseEdit' })}>Eigene Übung anlegen</button>
         </section>
       ) : (
@@ -219,7 +219,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
           <p>„{unit.name}“ wirklich löschen? Dein Verlauf bleibt erhalten.</p>
           <div className="grid2">
             <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setConfirmDelete(false)}>Behalten</button>
-            <button className="btn small dark" style={{ width: '100%' }} onClick={async () => { await db.units.delete(unit.id); app.pop(); }}>Löschen</button>
+            <button className="btn small dark" style={{ width: '100%' }} onClick={async () => { await loescheTraining(unit.id); app.pop(); }}>Löschen</button>
           </div>
         </div>
       ) : (

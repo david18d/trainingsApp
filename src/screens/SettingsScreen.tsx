@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, withDefaults } from '../db';
+import { db, werkseinstellungen, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper, Switch } from '../components/ui';
 import type { Settings } from '../types';
@@ -16,6 +16,7 @@ export function SettingsScreen() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<Record<string, unknown[]> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reset, setReset] = useState<0 | 1 | 2>(0);
 
   if (!settings) return <div className="screen" />;
   const set = async (patch: Partial<Settings>) => {
@@ -126,6 +127,34 @@ export function SettingsScreen() {
           <button className="btn secondary" onClick={() => fileRef.current?.click()}><Icon name="restore" size={20} /> Sicherung auswählen</button>
         )}
       </section>
+
+      {!V.schmerz && <section className="card stack" style={{ gap: 12 }}>
+        <h2>App zurücksetzen</h2>
+        <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Löscht alles: Trainings im Verlauf, Tests, Erfolge, eigene Übungen und Trainings, Favoriten und Einstellungen. Danach ist die App wie neu.</p>
+        {reset === 0 && <button className="btn ghost" onClick={() => setReset(1)}>App zurücksetzen</button>}
+        {reset === 1 && (
+          <div className="stack">
+            <p className="notice warn">Wirklich alles löschen? Sichere vorher, wenn du deine Daten behalten willst.</p>
+            <div className="grid2">
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setReset(0)}>Abbrechen</button>
+              <button className="btn small dark" style={{ width: '100%' }} onClick={() => setReset(2)}>Weiter</button>
+            </div>
+          </div>
+        )}
+        {reset === 2 && (
+          <div className="stack">
+            <p className="notice warn"><b>Letzte Frage:</b> Das lässt sich nicht rückgängig machen. Alles endgültig löschen?</p>
+            <div className="grid2">
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setReset(0)}>Abbrechen</button>
+              <button className="btn small dark" style={{ width: '100%' }} disabled={busy} onClick={async () => {
+                setBusy(true);
+                await werkseinstellungen();
+                window.location.replace(import.meta.env.BASE_URL);
+              }}>Ja, alles löschen</button>
+            </div>
+          </div>
+        )}
+      </section>}
     </div>
   );
 }

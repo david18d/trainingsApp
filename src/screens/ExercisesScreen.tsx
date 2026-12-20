@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, newId } from '../db';
+import { db, loescheUebung, newId } from '../db';
 import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetWahl } from '../components/Intensitaet';
@@ -12,7 +12,7 @@ import { kategorieTeile, V } from '../variant';
 
 export function ExercisesScreen() {
   const app = useApp();
-  const exercises = useLiveQuery(() => db.exercises.toArray(), []);
+  const exercises = useLiveQuery(async () => (await db.exercises.toArray()).filter((e) => !e.geloescht), []);
   if (!exercises) return <div className="screen" />;
   const paused = exercises.filter((e) => e.pausiert);
 
@@ -51,6 +51,7 @@ export function ExercisesScreen() {
 export function ExerciseEditScreen({ id }: { id?: string }) {
   const app = useApp();
   const existing = useLiveQuery(async (): Promise<Exercise | null> => (id ? (await db.exercises.get(id)) ?? null : null), [id]);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState<Exercise | null>(null);
   const [dirty, setDirty] = useState(false);
 
@@ -131,6 +132,17 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
         <div className="stack" style={{ marginTop: 8 }}>
           {form.pausiert && <p className="notice warn">Pausiert: {form.pausiertGrund ?? 'von dir pausiert'}.</p>}
           <button className="btn secondary" onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
+          {!V.schmerz && !readOnly && (confirmDelete ? (
+            <div className="card stack">
+              <p>„{form.name}“ wirklich löschen? Sie verschwindet auch aus deinen eigenen Trainings. Dein Verlauf bleibt erhalten.</p>
+              <div className="grid2">
+                <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setConfirmDelete(false)}>Behalten</button>
+                <button className="btn small dark" style={{ width: '100%' }} onClick={async () => { await loescheUebung(form.id); app.toast(`${form.name} ist gelöscht.`); app.pop(); }}>Löschen</button>
+              </div>
+            </div>
+          ) : (
+            <button className="btn ghost" onClick={() => setConfirmDelete(true)}>Übung löschen</button>
+          ))}
         </div>
       )}
     </div>
@@ -140,7 +152,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 function ParamEditor({ messart, params, onChange }: { messart: Messart; params: ParamDef[]; onChange: (p: ParamDef[]) => void }) {
   const [custom, setCustom] = useState<ParamDef | null>(null);
   const main = mainParamIds(messart);
-  const available = PARAM_KATALOG.filter((k) => !params.some((p) => p.id === k.id));
+  const available = PARAM_KATALOG.filter((k) => !params.some((p) => p.id === k.id) && (V.schmerz || k.id !== 'schmerz'));
 
   return (
     <section className="card stack" style={{ gap: 12 }}>

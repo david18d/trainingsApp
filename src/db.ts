@@ -128,3 +128,34 @@ export async function ensureSeed(): Promise<void> {
 export async function getSettings(): Promise<Settings> {
   return withDefaults(await db.settings.get('main'));
 }
+
+/** Eigene Übung löschen. Kommt sie im Verlauf vor, bleibt sie dafür unsichtbar erhalten. */
+export async function loescheUebung(id: string): Promise<void> {
+  await db.transaction('rw', [db.exercises, db.units, db.sessions], async () => {
+    for (const u of await db.units.toArray()) {
+      if (!u.vordefiniert && u.items.some((i) => i.exerciseId === id)) await db.units.update(u.id, { items: u.items.filter((i) => i.exerciseId !== id) });
+    }
+    const benutzt = (await db.sessions.toArray()).some((s) => s.eintraege.some((e) => e.exerciseId === id));
+    if (benutzt) await db.exercises.update(id, { geloescht: true, pausiert: false });
+    else await db.exercises.delete(id);
+  });
+}
+
+/** Eigenes Training löschen; der Verlauf behält seinen Namen. */
+export async function loescheTraining(unitId: string): Promise<void> {
+  await db.transaction('rw', [db.units, db.sessions], async () => {
+    const unit = await db.units.get(unitId);
+    if (unit) await db.sessions.where('unitId').equals(unitId).modify({ unitName: unit.name });
+    await db.units.delete(unitId);
+  });
+}
+
+/** Alles löschen: Daten dieser App und ihre Zwischenstände im Browser. */
+export async function werkseinstellungen(): Promise<void> {
+  await db.transaction('rw', ALL_TABLES.map((t) => db.table(t)), async () => {
+    for (const t of ALL_TABLES) await db.table(t).clear();
+  });
+  for (const store of [localStorage, sessionStorage]) {
+    for (const k of Object.keys(store)) if (k.startsWith(`${V.speicher}-`)) store.removeItem(k);
+  }
+}

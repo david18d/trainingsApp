@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
+import { refresh } from '../logic/engine';
 import { Icon } from '../components/Icon';
 import { LineChart, painColors } from '../components/ui';
 import type { Exercise, Session, Unit, WochenStatusArt } from '../types';
 import { useApp } from '../app-context';
 import { fortsetzenDraft } from './TrainingScreen';
-import { loadDraft, saveDraft } from './training-draft';
+import { clearDraft, loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatDuration, formatShort, weekStart } from '../logic/dates';
 import { hantelVon, sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
@@ -139,7 +140,7 @@ export function HistoryScreen() {
                 <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4, cursor: V.schmerz ? undefined : 'pointer' }}
                   {...(V.schmerz ? {} : { role: 'button', tabIndex: 0, 'aria-label': `Training vom ${formatShort(sessionDay(x))} öffnen`, onClick: () => setOffen(x) })}>
                   <div className="spread">
-                    <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? 'Training'}</span>
+                    <span>{formatShort(sessionDay(x))} · {units.find((u) => u.id === x.unitId)?.name ?? x.unitName ?? 'Training'}</span>
                     <span className="muted row" style={{ gap: 4 }}>{formatDuration(x.dauer)} Min.{!V.schmerz && <Icon name="chevron" size={16} />}</span>
                   </div>
                   <PunkteChips punkte={sessionPunkte(x, exercises)} />
@@ -160,6 +161,7 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
   const unit = units.find((u) => u.id === s.unitId);
   const laufend = loadDraft();
   const anderesOffen = !!laufend && laufend.sessionId !== s.id;
+  const [loeschen, setLoeschen] = useState(false);
   const weiter = () => {
     if (!unit) return;
     saveDraft(laufend && laufend.sessionId === s.id ? laufend : fortsetzenDraft(s, unit, exercises, sessions));
@@ -170,7 +172,7 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
     <div className="celebrate-backdrop" onClick={onClose}>
       <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none', textAlign: 'left', alignItems: 'stretch' }}>
         <div>
-          <h2 id="detail-title">{unit?.name ?? 'Training'}</h2>
+          <h2 id="detail-title">{unit?.name ?? s.unitName ?? 'Training'}</h2>
           <p className="muted small">{formatShort(sessionDay(s))} · {formatDuration(s.dauer)} Min.</p>
         </div>
         <div className="stack small" style={{ gap: 6 }}>
@@ -191,7 +193,26 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
         ) : (
           <p className="muted small">Dieses Training gibt es nicht mehr, deshalb kannst du hier nicht weitermachen.</p>
         )}
-        <button className="btn ghost" onClick={onClose}>Schließen</button>
+        {loeschen ? (
+          <div className="stack" style={{ gap: 8 }}>
+            <p className="notice warn small">Dieses Training mit allen Sätzen und Punkten löschen?</p>
+            <div className="grid2">
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setLoeschen(false)}>Behalten</button>
+              <button className="btn small dark" style={{ width: '100%' }} onClick={async () => {
+                await db.sessions.delete(s.id);
+                if (laufend?.sessionId === s.id) clearDraft();
+                await refresh();
+                onClose();
+                app.toast('Training gelöscht.');
+              }}>Löschen</button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid2">
+            <button className="btn ghost" onClick={() => setLoeschen(true)}>Löschen</button>
+            <button className="btn ghost" onClick={onClose}>Schließen</button>
+          </div>
+        )}
       </div>
     </div>
   );
