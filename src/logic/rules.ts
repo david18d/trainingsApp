@@ -159,18 +159,25 @@ export function formatScore(score: number, messart: Messart): string {
   return `${kg} kg × ${wdh}`;
 }
 
+/** Kurz- oder Langhantel: Bestleistungen werden getrennt geführt ('' = ohne Angabe). */
+export function hantelVon(e: SessionEintrag): string {
+  const h = e.werte?.hantel;
+  return typeof h === 'string' ? h : '';
+}
+
 /** Übungen, in denen die neue Session eine echte Bestleistung (über einem früheren Wert) aufgestellt hat. */
-export function newPersonalBests(session: Session, previous: Session[], exercises: Exercise[]): { exercise: Exercise; score: number }[] {
-  const result: { exercise: Exercise; score: number }[] = [];
+export function newPersonalBests(session: Session, previous: Session[], exercises: Exercise[]): { exercise: Exercise; score: number; hantel: string }[] {
+  const result: { exercise: Exercise; score: number; hantel: string }[] = [];
   for (const entry of session.eintraege) {
     const ex = exercises.find((e) => e.id === entry.exerciseId);
     if (!ex) continue;
+    const hantel = hantelVon(entry);
     const prevScores = previous
-      .flatMap((s) => s.eintraege.filter((e) => e.exerciseId === ex.id))
+      .flatMap((s) => s.eintraege.filter((e) => e.exerciseId === ex.id && hantelVon(e) === hantel))
       .map((e) => entryScore(e, ex.messart));
     if (prevScores.length === 0) continue;
     const score = entryScore(entry, ex.messart);
-    if (score > Math.max(...prevScores)) result.push({ exercise: ex, score });
+    if (score > Math.max(...prevScores)) result.push({ exercise: ex, score, hantel });
   }
   return result;
 }

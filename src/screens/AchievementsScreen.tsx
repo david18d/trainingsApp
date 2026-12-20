@@ -6,7 +6,8 @@ import { V } from '../variant';
 
 const ACHIEVEMENTS = V.achievements;
 import { buildContext } from '../logic/engine';
-import { entryScore, formatScore } from '../logic/rules';
+import { entryScore, formatScore, hantelVon } from '../logic/rules';
+import { pbAchievementId } from '../logic/achievements';
 import { LevelKarten } from '../components/Punkte';
 
 const HOLDS = 20;
@@ -59,12 +60,16 @@ export function AchievementsScreen() {
   const { unlocked, ctx, sessions, exercises } = data;
   const has = (id: string) => unlocked.find((a) => a.id === id);
 
+  // Getrennt nach Kurz-/Langhantel
   const bests = exercises
-    .map((ex) => {
-      const scores = sessions.flatMap((s) => s.eintraege.filter((e) => e.exerciseId === ex.id)).map((e) => entryScore(e, ex.messart));
-      return scores.length ? { ex, best: Math.max(...scores) } : null;
+    .flatMap((ex) => {
+      const eintraege = sessions.flatMap((s) => s.eintraege.filter((e) => e.exerciseId === ex.id));
+      return [...new Set(eintraege.map(hantelVon))].sort().map((hantel) => {
+        const scores = eintraege.filter((e) => hantelVon(e) === hantel).map((e) => entryScore(e, ex.messart));
+        return { ex, hantel, best: Math.max(...scores) };
+      });
     })
-    .filter((x): x is NonNullable<typeof x> => !!x && x.best > 0);
+    .filter((x) => x.best > 0);
 
   const total = ACHIEVEMENTS.length;
   const done = ACHIEVEMENTS.filter((a) => has(a.id)).length;
@@ -109,11 +114,11 @@ export function AchievementsScreen() {
         <p className="muted">Nach dem ersten Training stehen hier deine Bestwerte.</p>
       ) : (
         <div className="card stack" style={{ gap: 0, padding: '6px 16px' }}>
-          {bests.map(({ ex, best }, i) => (
-            <div key={ex.id} className="spread" style={{ minHeight: 48, borderTop: i ? '1px solid var(--set-border)' : undefined }}>
+          {bests.map(({ ex, hantel, best }, i) => (
+            <div key={ex.id + hantel} className="spread" style={{ minHeight: 48, borderTop: i ? '1px solid var(--set-border)' : undefined }}>
               <span className="row" style={{ gap: 8 }}>
-                {has(`pb_${ex.id}`) && <span style={{ color: 'var(--orange-dark)', display: 'flex' }}><Icon name="bolt" size={16} /></span>}
-                {ex.name}
+                {has(pbAchievementId(ex.id, hantel)) && <span style={{ color: 'var(--orange-dark)', display: 'flex' }}><Icon name="bolt" size={16} /></span>}
+                {ex.name}{hantel && <span className="muted"> · {hantel}</span>}
               </span>
               <b>{formatScore(best, ex.messart)}</b>
             </div>

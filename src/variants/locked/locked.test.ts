@@ -3,7 +3,7 @@ import { LOCKED, LOCKED_TESTS } from './index';
 import { LOCKED_EXERCISES } from './exercises';
 import { LOCKED_UNITS, GRUPPEN } from './units';
 import { testWert, besterWert } from '../../logic/tests';
-import { entryScore, formatScore } from '../../logic/rules';
+import { entryScore, formatScore, newPersonalBests } from '../../logic/rules';
 
 describe('LOCKED Daten', () => {
   const ids = new Set(LOCKED_EXERCISES.map((e) => e.id));
@@ -46,5 +46,19 @@ describe('LOCKED Daten', () => {
     expect(s(0, 10)).toBeGreaterThan(s(-5, 10));
     expect(formatScore(s(-5, 10), 'gewicht_zeit')).toBe('−5 kg × 10 s');
     expect(formatScore(s(12.5, 7), 'gewicht_zeit')).toBe('+12,5 kg × 7 s');
+  });
+});
+
+describe('Bestleistung nach Hantel getrennt', () => {
+  const ex = { id: 'bank', name: 'Bankdrücken', messart: 'gewicht_wdh' } as never;
+  const s = (gewicht: number, hantel?: string) => ({
+    id: Math.random().toString(), datum: '2026-01-01', unitId: 'u', dauer: 1,
+    eintraege: [{ exerciseId: 'bank', saetze: [{ gewicht, wdh: 5 }], schmerzVeraenderung: 'gleich', ...(hantel ? { werte: { hantel } } : {}) }]
+  }) as never;
+  it('Kurzhantel wird nur mit Kurzhantel verglichen', () => {
+    const vorher = [s(60, 'Langhantel'), s(20, 'Kurzhantel')];
+    expect(newPersonalBests(s(22, 'Kurzhantel'), vorher, [ex]).map((p) => p.hantel)).toEqual(['Kurzhantel']);
+    expect(newPersonalBests(s(55, 'Langhantel'), vorher, [ex])).toEqual([]);
+    expect(newPersonalBests(s(30), vorher, [ex])).toEqual([]);
   });
 });

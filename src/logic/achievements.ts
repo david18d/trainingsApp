@@ -108,6 +108,6 @@ export const BACKUP_ACHIEVEMENTS: AchievementDef[] = [
   }
 ];
 
-export function pbAchievementId(exerciseId: string): string {
-  return `pb_${exerciseId}`;
+export function pbAchievementId(exerciseId: string, hantel = ''): string {
+  return hantel ? `pb_${exerciseId}_${hantel}` : `pb_${exerciseId}`;
 }

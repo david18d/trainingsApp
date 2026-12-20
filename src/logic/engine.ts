@@ -104,8 +104,9 @@ export async function saveSession(session: Session): Promise<SaveResult> {
   const celebrations: Celebration[] = [];
 
   for (const pb of newPersonalBests(session, previous, exercises)) {
-    const text = `${pb.exercise.name}: ${formatScore(pb.score, pb.exercise.messart)}`;
-    const a = await unlock({ id: pbAchievementId(pb.exercise.id), titel: `Bestleistung: ${pb.exercise.name}`, beschreibung: text, icon: 'bolt' });
+    const name = pb.hantel ? `${pb.exercise.name} (${pb.hantel})` : pb.exercise.name;
+    const text = `${name}: ${formatScore(pb.score, pb.exercise.messart)}`;
+    const a = await unlock({ id: pbAchievementId(pb.exercise.id, pb.hantel), titel: `Bestleistung: ${name}`, beschreibung: text, icon: 'bolt' });
     celebrations.push({ titel: a ? a.titel : 'Neue Bestleistung!', text, icon: 'bolt' });
   }
 
