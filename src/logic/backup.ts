@@ -1,13 +1,14 @@
 import { ALL_TABLES, db } from '../db';
 import { dayKey } from './dates';
+import { V } from '../variant';
 
-const FORMAT = 'backup-training';
+const FORMAT = V.dbName;
 
 export async function createBackupFile(): Promise<File> {
   const data: Record<string, unknown[]> = {};
   for (const t of ALL_TABLES) data[t] = await db.table(t).toArray();
   const payload = { format: FORMAT, version: 1, erstellt: new Date().toISOString(), data };
-  const name = `training-backup-${dayKey()}.json`;
+  const name = `${V.id === 'backup' ? 'training-backup' : 'locked-sicherung'}-${dayKey()}.json`;
   return new File([JSON.stringify(payload)], name, { type: 'application/json' });
 }
 
@@ -16,7 +17,7 @@ export async function shareBackup(): Promise<boolean> {
   const file = await createBackupFile();
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: 'BackUp – Sicherung' });
+      await navigator.share({ files: [file], title: `${V.name} – Sicherung` });
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return false;
       throw e;
@@ -42,11 +43,11 @@ export async function readBackup(file: File): Promise<Record<string, unknown[]>>
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    throw new RestoreError('Diese Datei ist keine Sicherung von BackUp.');
+    throw new RestoreError(`Diese Datei ist keine Sicherung von ${V.name}.`);
   }
   const p = parsed as { format?: string; data?: Record<string, unknown[]> };
   if (p?.format !== FORMAT || !p.data || !Array.isArray(p.data.sessions) || !Array.isArray(p.data.settings)) {
-    throw new RestoreError('Diese Datei ist keine Sicherung von BackUp.');
+    throw new RestoreError(`Diese Datei ist keine Sicherung von ${V.name}.`);
   }
   return p.data;
 }

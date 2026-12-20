@@ -10,7 +10,7 @@ export function IntensitaetBalken({ wert, text = false }: { wert: Intensitaet | 
     <span className="row" style={{ gap: 6 }} role="img" aria-label={`Intensität ${w} von 5: ${INTENSITAET_NAME[w]}`}>
       <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 2, height: 14 }} aria-hidden="true">
         {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} style={{ width: 4, height: 4 + i * 2, borderRadius: 2, background: i <= w ? farbe : '#E8D9CB' }} />
+          <span key={i} style={{ width: 4, height: 4 + i * 2, borderRadius: 2, background: i <= w ? farbe : 'var(--switch-off)' }} />
         ))}
       </span>
       {text && <span className="small" style={{ color: farbe, fontWeight: 700 }}>{INTENSITAET_NAME[w]}</span>}

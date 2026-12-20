@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Icon } from './Icon';
 import { KategorieChips } from './Punkte';
 import { IntensitaetBalken } from './Intensitaet';
-import { KATEGORIE_NAME, type Exercise, type Intensitaet, type Kategorie } from '../types';
+import type { Exercise, Intensitaet } from '../types';
+import { V } from '../variant';
 
-const FILTER: (Kategorie | 'alle')[] = ['alle', 'gesundheit', 'bouldern', 'beide'];
+const FILTER = [{ wert: 'alle', name: 'Alle', passt: () => true }, ...V.kategorieFilter];
 
 const norm = (s: string) => s.toLocaleLowerCase('de-DE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
@@ -16,13 +17,13 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
   hint?: (e: Exercise) => string;
 }) {
   const [q, setQ] = useState('');
-  const [k, setK] = useState<Kategorie | 'alle'>('alle');
+  const [k, setK] = useState('alle');
   /** Gewählte Intensitäten; leer = alle */
   const [stufen, setStufen] = useState<Intensitaet[]>([]);
   const toggle = (i: Intensitaet) => setStufen((s) => (s.includes(i) ? s.filter((x) => x !== i) : [...s, i]));
   const words = norm(q).split(/\s+/).filter(Boolean);
   const list = exercises
-    .filter((e) => k === 'alle' || e.kategorie === k)
+    .filter((e) => (FILTER.find((f) => f.wert === k) ?? FILTER[0]).passt(e.kategorie))
     .filter((e) => stufen.length === 0 || stufen.includes(e.intensitaet ?? 3))
     .filter((e) => words.every((w) => norm(`${e.name} ${e.beschreibung}`).includes(w)))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -31,12 +32,12 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint }: {
     <div className="stack" style={{ gap: 10 }}>
       <div className="search">
         <Icon name="search" size={20} />
-        <input className="input" type="search" placeholder="Übung suchen, z. B. Hangboard" aria-label="Übung suchen" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="input" type="search" placeholder={`Übung suchen, z. B. ${V.id === 'locked' ? 'Front Lever' : 'Hangboard'}`} aria-label="Übung suchen" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {FILTER.map((f) => (
-          <button key={f} className="chip" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={k === f} onClick={() => setK(f)}>
-            {f === 'alle' ? 'Alle' : f === 'beide' ? 'Beides' : KATEGORIE_NAME[f]}
+          <button key={f.wert} className="chip" style={{ minHeight: 36, fontSize: 13 }} aria-pressed={k === f.wert} onClick={() => setK(f.wert)}>
+            {f.name}
           </button>
         ))}
       </div>

@@ -1,7 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { Icon } from '../components/Icon';
-import { ACHIEVEMENTS, COMEBACK_EINHEITEN, COMEBACK_WOCHEN } from '../logic/achievements';
+import { COMEBACK_EINHEITEN, COMEBACK_WOCHEN } from '../logic/achievements';
+import { V } from '../variant';
+
+const ACHIEVEMENTS = V.achievements;
 import { buildContext } from '../logic/engine';
 import { entryScore, formatScore } from '../logic/rules';
 import { LevelKarten } from '../components/Punkte';
@@ -69,8 +72,8 @@ export function AchievementsScreen() {
   return (
     <div className="screen">
       <h1>Erfolge</h1>
-      <LevelKarten gesamt={{ gesundheit: ctx.punkteGesundheit, bouldern: ctx.punkteBouldern }} />
-      <Route einheiten={ctx.einheitenGesamt} wochen={ctx.wochenSeitStart} />
+      <LevelKarten gesamt={ctx.punkte} />
+      {V.id === 'backup' && <Route einheiten={ctx.einheitenGesamt} wochen={ctx.wochenSeitStart} />}
 
       <div className="spread">
         <h2>Abzeichen</h2>
@@ -82,7 +85,7 @@ export function AchievementsScreen() {
           const p = a.progress?.(ctx);
           return (
             <div key={a.id} className="card" style={{ padding: '12px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center', opacity: u ? 1 : 0.8 }}>
-              <span style={{ width: 48, height: 48, borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: u ? 'var(--peach)' : '#F1E8DF', color: u ? 'var(--orange-dark)' : 'var(--soft)' }}>
+              <span style={{ width: 48, height: 48, borderRadius: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', background: u ? 'var(--peach)' : 'var(--track)', color: u ? 'var(--orange-dark)' : 'var(--soft)' }}>
                 <Icon name={u ? a.icon : 'lock'} size={22} />
               </span>
               <span style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.2 }}>{a.titel}</span>
@@ -107,7 +110,7 @@ export function AchievementsScreen() {
       ) : (
         <div className="card stack" style={{ gap: 0, padding: '6px 16px' }}>
           {bests.map(({ ex, best }, i) => (
-            <div key={ex.id} className="spread" style={{ minHeight: 48, borderTop: i ? '1px solid #F3E4D6' : undefined }}>
+            <div key={ex.id} className="spread" style={{ minHeight: 48, borderTop: i ? '1px solid var(--set-border)' : undefined }}>
               <span className="row" style={{ gap: 8 }}>
                 {has(`pb_${ex.id}`) && <span style={{ color: 'var(--orange-dark)', display: 'flex' }}><Icon name="bolt" size={16} /></span>}
                 {ex.name}

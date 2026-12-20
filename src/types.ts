@@ -1,8 +1,12 @@
-/** Punkte-Kategorie einer Übung: Gesundheit, Bouldern oder beides (je halb) */
-export type Kategorie = 'gesundheit' | 'bouldern' | 'beide';
+/**
+ * Punkte-Kategorie einer Übung. Welche es gibt, legt die App-Variante fest
+ * (BackUp: gesundheit, bouldern, beide; LOCKED: finger, zug, … oder zwei mit „+“ verbunden).
+ */
+export type Kategorie = string;
 /** 1 = sehr sanft … 5 = sehr anstrengend */
 export type Intensitaet = 1 | 2 | 3 | 4 | 5;
-export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'routen';
+export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'gewicht_zeit' | 'routen';
+export type Gefuehl = 'leicht' | 'passt' | 'hart';
 export type AbschlussId = 'C1' | 'C2';
 export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
@@ -65,8 +69,10 @@ export interface Unit {
   vordefiniert: boolean;
   items: UnitItem[];
   reihenfolge: number;
-  /** Teil der festen Rotation für „Nächste Einheit“ */
+  /** Teil der festen Rotation für „Nächste Einheit“ (LOCKED: Favorit) */
   inRotation: boolean;
+  /** Gruppe im Trainings-Katalog (LOCKED), z. B. finger */
+  gruppe?: string;
   abschluss?: AbschlussId;
   /** Hinweis beim Start der Einheit */
   hinweis?: string;
@@ -91,6 +97,8 @@ export interface SessionEintrag {
   schmerzWert?: number;
   /** Parameter, die einmal pro Übung gelten (z. B. Leistentiefe) */
   werte?: Record<string, ParamWert>;
+  /** Wie schwer es sich angefühlt hat (LOCKED) */
+  gefuehl?: Gefuehl;
 }
 
 export interface Session {
@@ -140,6 +148,8 @@ export interface Settings {
   startDatum: string;
   /** Abschluss-Schritte „nur nach Anleitung durch Physio“ anzeigen */
   physioSchritteZeigen: boolean;
+  /** Körpergewicht in kg (für Tests in % Körpergewicht) */
+  koerpergewicht?: number;
 }
 
 export interface WeekStatus {
@@ -156,16 +166,21 @@ export interface Stats {
   einheitenGesamt: number;
 }
 
-export interface Punkte {
-  gesundheit: number;
-  bouldern: number;
-}
+/** Punkte je Punkte-Art, z. B. { gesundheit: 4, bouldern: 2 } */
+export type Punkte = Record<string, number>;
 
-export const KATEGORIE_NAME: Record<Kategorie, string> = {
-  gesundheit: 'Gesundheit',
-  bouldern: 'Bouldern',
-  beide: 'Gesundheit + Bouldern'
-};
+/** Ein Testergebnis (LOCKED), z. B. Max Hang 20 mm mit +25 kg. */
+export interface TestErgebnis {
+  id: string;
+  testId: string;
+  /** YYYY-MM-DD */
+  datum: string;
+  /** Rohwert in der Einheit des Tests */
+  wert: number;
+  /** Körpergewicht zum Zeitpunkt des Tests */
+  koerpergewicht?: number;
+  notiz?: string;
+}
 
 export const ORT_NAME: Record<Ort, string> = {
   unterer_ruecken: 'Unterer Rücken',
@@ -178,6 +193,7 @@ export const MESSART_NAME: Record<Messart, string> = {
   wdh: 'Wiederholungen',
   zeit: 'Haltezeit',
   gewicht_wdh: 'Gewicht + Wiederholungen',
+  gewicht_zeit: 'Gewicht + Haltezeit',
   routen: 'Routen'
 };
 

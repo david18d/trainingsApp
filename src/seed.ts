@@ -6,7 +6,7 @@
 import type { AbschlussId, Exercise, Unit, UnitItem } from './types';
 import { LIBRARY_EXERCISES } from './seed-library';
 import { SEED_INTENSITAET } from './seed-intensitaet';
-import { katalog } from './logic/params';
+import { katalog } from './logic/param-katalog';
 
 export type SeedExercise = Omit<Exercise, 'vordefiniert' | 'pausiert' | 'pausiertGrund'>;
 

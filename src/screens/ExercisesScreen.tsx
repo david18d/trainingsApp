@@ -7,9 +7,8 @@ import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetWahl } from '../components/Intensitaet';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
-import { KATEGORIE_NAME, MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
-
-const KATS: Kategorie[] = ['gesundheit', 'bouldern', 'beide'];
+import { MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
+import { kategorieTeile, V } from '../variant';
 
 export function ExercisesScreen() {
   const app = useApp();
@@ -30,7 +29,7 @@ export function ExercisesScreen() {
         <section className="stack">
           <h2>Pausiert</h2>
           {paused.map((e) => (
-            <div key={e.id} className="card stack" style={{ gap: 10, background: '#FBF4EC' }}>
+            <div key={e.id} className="card stack" style={{ gap: 10, background: 'var(--card-soft)' }}>
               <div>
                 <h3>{e.name}</h3>
                 <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Pausiert: {e.pausiertGrund ?? 'von dir pausiert'}. Kein Problem – deine Gesundheit geht vor.</p>
@@ -57,7 +56,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   useEffect(() => {
     if (existing === undefined || form) return;
-    const base = existing ?? { id: newId(), name: '', kategorie: 'gesundheit' as const, intensitaet: 3 as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
+    const base = existing ?? { id: newId(), name: '', kategorie: V.standardKategorie, intensitaet: 3 as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
     setForm({ ...base, parameter: paramsOf(base) });
   }, [existing, form]);
 
@@ -108,7 +107,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
           <div className="field">
             <span className="label">Was wird hauptsächlich gezählt?</span>
             <div className="stack" style={{ gap: 6 }}>
-              {(['wdh', 'zeit', 'gewicht_wdh', 'routen'] as Messart[]).map((m) => (
+              {(['wdh', 'zeit', 'gewicht_wdh', ...(V.id === 'locked' ? ['gewicht_zeit'] : []), 'routen'] as Messart[]).map((m) => (
                 <button key={m} className="chip" aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
               ))}
             </div>
@@ -148,7 +147,7 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
         <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Diese Werte kannst du im Training bei der Übung eintragen.</p>
       </div>
       {params.map((p) => (
-        <div key={p.id} className="spread" style={{ minHeight: 44, borderTop: '1px solid #F3E4D6', paddingTop: 8 }}>
+        <div key={p.id} className="spread" style={{ minHeight: 44, borderTop: '1px solid var(--set-border)', paddingTop: 8 }}>
           <div>
             <p style={{ fontWeight: 600 }}>{p.name}{p.einheit ? ` (${p.einheit})` : ''}</p>
             <p className="small muted">{p.proSatz ? 'pro Satz' : 'einmal pro Übung'}</p>
@@ -212,17 +211,40 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
 }
 
 function KategorieWahl({ value, onChange }: { value: Kategorie; onChange: (k: Kategorie) => void }) {
+  const w = V.kategorieWahl;
+  if (w.art === 'optionen') {
+    return (
+      <div className="field">
+        <span className="label">Punkte für</span>
+        <div className="grid3" style={{ gap: 6 }}>
+          {w.optionen.map((o) => (
+            <button key={o.wert} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 52, lineHeight: 1.2 }} aria-pressed={value === o.wert} onClick={() => onChange(o.wert)}>
+              {o.name}
+            </button>
+          ))}
+        </div>
+        <span className="small muted">{w.hinweis}</span>
+      </div>
+    );
+  }
+  // Bis zu zwei Punkte-Arten; die zuletzt gewählte verdrängt die älteste
+  const teile = kategorieTeile(value);
+  const toggle = (id: string) => {
+    let next = teile.includes(id) ? teile.filter((t) => t !== id) : [...teile, id].slice(-2);
+    if (next.length === 0) next = [id];
+    onChange(V.punkteArten.map((a) => a.id).filter((a) => next.includes(a)).join('+'));
+  };
   return (
     <div className="field">
-      <span className="label">Punkte für</span>
+      <span className="label">Punkte für (bis zu zwei)</span>
       <div className="grid3" style={{ gap: 6 }}>
-        {KATS.map((k) => (
-          <button key={k} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 52, lineHeight: 1.2 }} aria-pressed={value === k} onClick={() => onChange(k)}>
-            {k === 'beide' ? 'Beides (je ½)' : KATEGORIE_NAME[k]}
+        {V.punkteArten.map((a) => (
+          <button key={a.id} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 48, lineHeight: 1.2 }} aria-pressed={teile.includes(a.id)} onClick={() => toggle(a.id)}>
+            {a.name}
           </button>
         ))}
       </div>
-      <span className="small muted">1 Punkt pro Satz. Bei „Beides“ je ein halber Punkt für Gesundheit und Bouldern.</span>
+      <span className="small muted">{w.hinweis}</span>
     </div>
   );
 }

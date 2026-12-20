@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { LOCKED, LOCKED_TESTS } from './index';
+import { LOCKED_EXERCISES } from './exercises';
+import { LOCKED_UNITS, GRUPPEN } from './units';
+import { testWert, besterWert } from '../../logic/tests';
+import { entryScore, formatScore } from '../../logic/rules';
+
+describe('LOCKED Daten', () => {
+  const ids = new Set(LOCKED_EXERCISES.map((e) => e.id));
+  const arten = new Set(LOCKED.punkteArten.map((p) => p.id));
+
+  it('Übungs-IDs eindeutig, Kategorien gültig', () => {
+    expect(ids.size).toBe(LOCKED_EXERCISES.length);
+    for (const e of LOCKED_EXERCISES) for (const k of e.kategorie.split('+')) expect(arten.has(k), `${e.id}: ${k}`).toBe(true);
+  });
+
+  it('jedes Training verweist nur auf vorhandene Übungen', () => {
+    const unitIds = new Set(LOCKED_UNITS.map((u) => u.id));
+    expect(unitIds.size).toBe(LOCKED_UNITS.length);
+    const gruppen = new Set(GRUPPEN.map((g) => g.id));
+    for (const u of LOCKED_UNITS) {
+      expect(u.items.length, u.id).toBeGreaterThan(0);
+      expect(gruppen.has(u.gruppe ?? ''), `${u.id} gruppe`).toBe(true);
+      for (const it of u.items) expect(ids.has(it.exerciseId), `${u.id} → ${it.exerciseId}`).toBe(true);
+    }
+  });
+
+  it('Mischkategorie teilt Punkte hälftig', () => {
+    expect(LOCKED.anteil('zug+finger')).toEqual({ zug: 0.5, finger: 0.5 });
+    expect(LOCKED.anteil('core')).toEqual({ core: 1 });
+  });
+
+  it('Tests: % Körpergewicht', () => {
+    const def = LOCKED_TESTS.find((t) => t.id === 'maxhang')!;
+    const e = (wert: number, kg?: number) => ({ id: 'x', testId: 'maxhang', datum: '2026-01-01', wert, koerpergewicht: kg });
+    expect(testWert(def, e(35, 70))).toBe(150);
+    expect(testWert(def, e(-7, 70))).toBe(90);
+    expect(testWert(def, e(10))).toBeNull();
+    expect(besterWert(def, [e(20, 70), e(35, 70), e(30, 70)])).toBe(150);
+  });
+
+  it('Gewicht + Haltezeit: mehr Gewicht schlägt mehr Zeit', () => {
+    const s = (gewicht: number, sekunden: number) => entryScore({ saetze: [{ gewicht, sekunden }] } as never, 'gewicht_zeit');
+    expect(s(20, 10)).toBeGreaterThan(s(15, 12));
+    expect(s(20, 12)).toBeGreaterThan(s(20, 10));
+    expect(s(0, 10)).toBeGreaterThan(s(-5, 10));
+    expect(formatScore(s(-5, 10), 'gewicht_zeit')).toBe('−5 kg × 10 s');
+    expect(formatScore(s(12.5, 7), 'gewicht_zeit')).toBe('+12,5 kg × 7 s');
+  });
+});

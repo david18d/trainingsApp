@@ -8,10 +8,16 @@ import '@fontsource/inter/latin-700.css';
 import '@fontsource/outfit/latin-600.css';
 import '@fontsource/outfit/latin-700.css';
 import '@fontsource/outfit/latin-800.css';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
+import '@fontsource/barlow-condensed/latin-800.css';
 import './styles.css';
 import { App } from './App';
 import { ensureSeed } from './db';
 import { refresh } from './logic/engine';
+import { V } from './variant';
+
+document.documentElement.dataset.app = V.id;
 
 registerSW({ immediate: true });
 

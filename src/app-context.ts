@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import type { Celebration } from './logic/engine';
 
-export type Tab = 'start' | 'einheiten' | 'verlauf' | 'erfolge' | 'mehr';
+export type Tab = 'start' | 'einheiten' | 'tests' | 'verlauf' | 'erfolge' | 'mehr';
 
 export type Route =
   | { name: 'training'; unitId: string }
@@ -10,7 +10,9 @@ export type Route =
   | { name: 'unitEdit'; unitId: string }
   | { name: 'exercises' }
   | { name: 'exerciseEdit'; id?: string }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'mehr' }
+  | { name: 'test'; testId: string };
 
 export interface AppApi {
   tab: Tab;

@@ -4,6 +4,7 @@ import { Icon } from './components/Icon';
 import { CelebrationModal } from './components/ui';
 import type { Celebration } from './logic/engine';
 import { refresh } from './logic/engine';
+import { V } from './variant';
 import { loadDraft } from './screens/training-draft';
 import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
@@ -14,16 +15,19 @@ import { HistoryScreen } from './screens/HistoryScreen';
 import { AchievementsScreen } from './screens/AchievementsScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { LockedStartScreen } from './screens/LockedStartScreen';
+import { TestsScreen, TestEditScreen } from './screens/TestsScreen';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'start', label: 'Start', icon: 'home' },
   { id: 'einheiten', label: 'Trainings', icon: 'list' },
+  ...(V.tests.length ? [{ id: 'tests' as Tab, label: 'Tests', icon: 'gauge' }] : []),
   { id: 'verlauf', label: 'Verlauf', icon: 'chart' },
   { id: 'erfolge', label: 'Erfolge', icon: 'trophy' },
-  { id: 'mehr', label: 'Mehr', icon: 'more' }
+  ...(V.tests.length ? [] : [{ id: 'mehr' as Tab, label: 'Mehr', icon: 'more' }])
 ];
 
-const VIEW_KEY = 'backup-ansicht';
+const VIEW_KEY = `${V.speicher}-ansicht`;
 
 function loadView(): { tab: Tab; stack: Route[] } | null {
   try {
@@ -115,7 +119,8 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
   return (
     <AppContext.Provider value={api}>
       <main style={{ display: top ? 'none' : undefined }}>
-        {tab === 'start' && <StartScreen />}
+        {tab === 'start' && (V.id === 'locked' ? <LockedStartScreen /> : <StartScreen />)}
+        {tab === 'tests' && <TestsScreen />}
         {tab === 'einheiten' && <UnitsScreen />}
         {tab === 'verlauf' && <HistoryScreen />}
         {tab === 'erfolge' && <AchievementsScreen />}
@@ -142,6 +147,8 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
           {r.name === 'exercises' && <ExercisesScreen />}
           {r.name === 'exerciseEdit' && <ExerciseEditScreen id={r.id} />}
           {r.name === 'settings' && <SettingsScreen />}
+          {r.name === 'mehr' && <MoreScreen overlay />}
+          {r.name === 'test' && <TestEditScreen testId={r.testId} />}
         </div>
       ))}
 

@@ -9,13 +9,14 @@ import { sessionDay } from '../logic/rules';
 import { paramScore, paramsOf } from '../logic/params';
 import { punkteVerlauf, sessionPunkte, wochenPunkte } from '../logic/points';
 import { PunkteBalken, PunkteChips, PunkteLegende } from '../components/Punkte';
+import { V } from '../variant';
 
 const STATUS: Record<WochenStatusArt | 'laufend', { label: string; icon: string; bg: string; fg: string }> = {
-  erreicht: { label: 'Ziel erreicht', icon: 'check', bg: '#E2550B', fg: '#FFFFFF' },
-  schmerzwoche: { label: 'Schutzwoche – Serie bleibt', icon: 'shield', bg: '#DDEBDD', fg: '#2F6B32' },
-  joker: { label: 'Joker – Serie bleibt', icon: 'joker', bg: '#FFE3CC', fg: '#9A3412' },
-  verpasst: { label: 'Neuer Anlauf', icon: 'restart', bg: '#F1E8DF', fg: '#75624F' },
-  laufend: { label: 'Diese Woche', icon: 'flame', bg: '#FFF0E3', fg: '#C2410C' }
+  erreicht: { label: 'Ziel erreicht', icon: 'check', bg: 'var(--orange)', fg: 'var(--on-accent)' },
+  schmerzwoche: { label: 'Schutzwoche – Serie bleibt', icon: 'shield', bg: 'var(--green-soft)', fg: '#2F6B32' },
+  joker: { label: 'Joker – Serie bleibt', icon: 'joker', bg: 'var(--peach)', fg: 'var(--orange-deep)' },
+  verpasst: { label: 'Neuer Anlauf', icon: 'restart', bg: 'var(--track)', fg: 'var(--muted)' },
+  laufend: { label: 'Diese Woche', icon: 'flame', bg: 'var(--done-bg)', fg: 'var(--orange-dark)' }
 };
 
 export function HistoryScreen() {
@@ -66,7 +67,7 @@ export function HistoryScreen() {
         <PunkteLegende />
       </section>
 
-      <section className="card stack">
+      {V.schmerz && <section className="card stack">
         <div className="spread">
           <h2>Schmerzverlauf</h2>
           <div className="row" style={{ gap: 6 }}>
@@ -76,7 +77,7 @@ export function HistoryScreen() {
           </div>
         </div>
         <LineChart points={painPoints} max={10} emptyText="Noch keine Einträge in diesem Zeitraum." color="#B9A796" />
-      </section>
+      </section>}
 
       <section className="card stack">
         <h2>Fortschritt pro Übung</h2>
@@ -115,8 +116,9 @@ export function HistoryScreen() {
                   <p style={{ fontWeight: 700 }}>{formatShort(w)} – {formatShort(addDays(w, 6))}</p>
                   <p className="small muted">{s.label} · {inWeek.length} {inWeek.length === 1 ? 'Training' : 'Trainings'}</p>
                 </div>
-                <PunkteChips punkte={wochenPunkte(sessions, exercises, w)} />
+                {V.id === 'backup' && <PunkteChips punkte={wochenPunkte(sessions, exercises, w)} />}
               </div>
+              {V.id !== 'backup' && <div style={{ paddingLeft: 48 }}><PunkteChips punkte={wochenPunkte(sessions, exercises, w)} /></div>}
               {inWeek.map((x) => (
                 <div key={x.id} className="stack small" style={{ paddingLeft: 48, gap: 4 }}>
                   <div className="spread">

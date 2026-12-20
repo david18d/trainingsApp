@@ -1,4 +1,5 @@
-import type { ParamWert, SchmerzVeraenderung } from '../types';
+import type { Gefuehl, ParamWert, SchmerzVeraenderung } from '../types';
+import { V } from '../variant';
 
 export interface DraftSet {
   wdh?: number;
@@ -13,6 +14,7 @@ export interface DraftEntry {
   sets: DraftSet[];
   feedback?: SchmerzVeraenderung;
   schmerzWert?: number;
+  gefuehl?: Gefuehl;
   skipped?: boolean;
   /** Werte, die einmal pro Übung gelten */
   werte?: Record<string, ParamWert>;
@@ -31,7 +33,7 @@ export interface Draft {
   abschluss?: Record<string, boolean>;
 }
 
-const KEY = 'backup-training-draft';
+const KEY = `${V.speicher}-training-draft`;
 
 export function loadDraft(): Draft | null {
   try {

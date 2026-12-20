@@ -6,13 +6,16 @@ export interface AchievementContext {
   tagebuchSerie: number;
   schmerzfreieWoche: boolean;
   wochenSeitStart: number;
-  punkteGesundheit: number;
-  punkteBouldern: number;
+  /** Gesamtpunkte je Punkte-Art */
+  punkte: Record<string, number>;
+  /** Bester Wert je Test (bei % KG-Tests in Prozent) */
+  testBest: Record<string, number>;
+  testsGesamt: number;
   /** Volle Wochen in Folge mit Tagesschmerz ≤ 2 */
   schmerzarmeWochen: number;
 }
 
-export type IconName = 'star' | 'flame' | 'book' | 'leaf' | 'mountain' | 'trophy' | 'bolt';
+export type IconName = string;
 
 export interface AchievementDef {
   id: string;
@@ -23,7 +26,7 @@ export interface AchievementDef {
   progress: ((c: AchievementContext) => { current: number; target: number; label: string }) | null;
 }
 
-const einheiten = (n: number): AchievementDef => ({
+export const einheiten = (n: number): AchievementDef => ({
   id: `einheiten_${n}`,
   titel: n === 1 ? 'Erste Einheit' : `${n} Einheiten`,
   beschreibung: n === 1 ? 'Der wichtigste Schritt: angefangen!' : `${n} Trainingseinheiten absolviert.`,
@@ -31,7 +34,7 @@ const einheiten = (n: number): AchievementDef => ({
   progress: (c) => ({ current: Math.min(c.einheitenGesamt, n), target: n, label: `${Math.min(c.einheitenGesamt, n)}/${n} Einheiten` })
 });
 
-const serie = (n: number): AchievementDef => ({
+export const serie = (n: number): AchievementDef => ({
   id: `serie_${n}`,
   titel: `${n} Wochen Serie`,
   beschreibung: `${n} Wochen in Folge dein Wochenziel geschafft.`,
@@ -53,7 +56,7 @@ const punkte = (art: 'gesundheit' | 'bouldern', n: number): AchievementDef => ({
   beschreibung: `${n.toLocaleString('de-DE')} Punkte für ${art === 'gesundheit' ? 'deine Gesundheit' : 'deine Kletterkraft'} gesammelt.`,
   icon: art === 'gesundheit' ? 'leaf' : 'mountain',
   progress: (c) => {
-    const v = Math.floor(art === 'gesundheit' ? c.punkteGesundheit : c.punkteBouldern);
+    const v = Math.floor(c.punkte[art] ?? 0);
     return { current: Math.min(v, n), target: n, label: `${Math.min(v, n)}/${n} Punkte` };
   }
 });
@@ -62,7 +65,7 @@ export const COMEBACK_EINHEITEN = 100;
 export const COMEBACK_WOCHEN = 52;
 export const COMEBACK_SCHMERZ_WOCHEN = 8;
 
-export const ACHIEVEMENTS: AchievementDef[] = [
+export const BACKUP_ACHIEVEMENTS: AchievementDef[] = [
   einheiten(1),
   einheiten(10),
   einheiten(25),

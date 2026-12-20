@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Achievement, Exercise, PainLog, Session, Settings, Stats, Unit, WeekStatus } from './types';
-import { SEED_EXERCISES, SEED_UNITS } from './seed';
+import type { Achievement, Exercise, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
+import { V } from './variant';
 import { dayKey } from './logic/dates';
 
 export class AppDB extends Dexie {
@@ -12,9 +12,10 @@ export class AppDB extends Dexie {
   settings!: EntityTable<Settings, 'id'>;
   weekStatus!: EntityTable<WeekStatus, 'wocheStart'>;
   stats!: EntityTable<Stats, 'id'>;
+  tests!: EntityTable<TestErgebnis, 'id'>;
 
   constructor() {
-    super('backup-training');
+    super(V.dbName);
     this.version(1).stores({
       exercises: 'id, kategorie',
       units: 'id, reihenfolge',
@@ -35,6 +36,8 @@ export class AppDB extends Dexie {
         delete s.aktuellePhase;
       });
     });
+    // v3: Tests (LOCKED)
+    this.version(3).stores({ tests: 'id, testId, datum' });
   }
 }
 
@@ -56,7 +59,7 @@ export function withDefaults(s: Settings | undefined): Settings {
   return { ...DEFAULT_SETTINGS, startDatum: dayKey(), ...(s ?? {}) } as Settings;
 }
 
-export const ALL_TABLES = ['exercises', 'units', 'sessions', 'painLogs', 'achievements', 'settings', 'weekStatus', 'stats'] as const;
+export const ALL_TABLES = ['exercises', 'units', 'sessions', 'painLogs', 'achievements', 'settings', 'weekStatus', 'stats', 'tests'] as const;
 
 export function newId(): string {
   return crypto.randomUUID();
@@ -64,6 +67,8 @@ export function newId(): string {
 
 /** Legt beim ersten Start Einstellungen und Vorlagen an; ergänzt neue Vorlagen bei Updates. */
 export async function ensureSeed(): Promise<void> {
+  const SEED_EXERCISES = V.exercises;
+  const SEED_UNITS = V.units;
   await db.transaction('rw', [db.settings, db.exercises, db.units, db.stats, db.sessions], async () => {
     await db.settings.put(withDefaults(await db.settings.get('main')));
     if (!(await db.stats.get('main'))) {

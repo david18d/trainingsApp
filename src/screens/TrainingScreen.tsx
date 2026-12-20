@@ -9,10 +9,10 @@ import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, zielText } from '../logic/plan';
 import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
-import { ABSCHLUSS, GRUNDREGELN, REGEL_ABSTEIGEN } from '../seed';
+import { ABSCHLUSS } from '../seed';
+import { V } from '../variant';
 import {
-  KATEGORIE_NAME,
-  type Exercise, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
+  type Exercise, type Gefuehl, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
 } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
@@ -29,9 +29,9 @@ function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | un
 function initialSets(v: UnitItem, ex: Exercise, last: SessionEintrag | undefined): DraftSet[] {
   if (ex.messart === 'routen') return [];
   const ziel: Record<string, number | undefined> = {
-    wdh: v.zielWdh ?? (ex.messart !== 'zeit' ? 10 : undefined),
-    sekunden: v.zielSekunden ?? (ex.messart === 'zeit' ? 20 : undefined),
-    gewicht: v.zielGewicht ?? (ex.messart === 'gewicht_wdh' ? 5 : undefined)
+    wdh: v.zielWdh ?? (ex.messart !== 'zeit' && ex.messart !== 'gewicht_zeit' ? 10 : undefined),
+    sekunden: v.zielSekunden ?? (ex.messart === 'zeit' ? 20 : ex.messart === 'gewicht_zeit' ? 10 : undefined),
+    gewicht: v.zielGewicht ?? (ex.messart === 'gewicht_wdh' ? 5 : ex.messart === 'gewicht_zeit' ? 0 : undefined)
   };
   return Array.from({ length: v.saetze }, (_, i) => {
     const prev = last ? last.saetze[Math.min(i, last.saetze.length - 1)] : undefined;
@@ -211,6 +211,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
         schmerzWert: e.schmerzWert,
+        ...(e.gefuehl ? { gefuehl: e.gefuehl } : {}),
         ...(e.werte && Object.keys(e.werte).length ? { werte: e.werte } : {})
       });
     }
@@ -281,7 +282,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const openSet = setIdx >= 0 && entry.sets[setIdx] && !entry.sets[setIdx].done ? entry.sets[setIdx] : null;
   const rounds = Math.max(0, ...activeIdx.map((i) => draft.entries[i]?.sets.length ?? 0));
   const isRouten = ex.messart === 'routen';
-  const guided = !!variant.halteSekunden || (ex.messart === 'zeit' && !!variant.jeSeite);
+  const zeitArt = ex.messart === 'zeit' || ex.messart === 'gewicht_zeit';
+  const guided = !!variant.halteSekunden || (zeitArt && !!variant.jeSeite);
   const next = peekNext();
 
   /** Satz abhaken und ggf. Satzpause starten */
@@ -335,13 +337,13 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           {zirkel ? (
             <div className="segments" style={{ gridTemplateColumns: `repeat(${rounds}, minmax(0, 1fr))` }}>
               {Array.from({ length: rounds }, (_, k) => (
-                <span key={k} style={{ background: k < draft.round ? 'var(--orange)' : k === draft.round ? '#F5A46E' : undefined }} />
+                <span key={k} style={{ background: k < draft.round ? 'var(--orange)' : k === draft.round ? 'var(--accent-2)' : undefined }} />
               ))}
             </div>
           ) : (
             <div className="segments" style={{ gridTemplateColumns: `repeat(${activeIdx.length}, minmax(0, 1fr))` }}>
               {activeIdx.map((i, k) => (
-                <span key={i} style={{ background: k < pos ? 'var(--orange)' : k === pos ? '#F5A46E' : undefined }} />
+                <span key={i} style={{ background: k < pos ? 'var(--orange)' : k === pos ? 'var(--accent-2)' : undefined }} />
               ))}
             </div>
           )}
@@ -350,11 +352,12 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
       <div>
         <span className="row" style={{ gap: 10 }}>
-          <span className="tag">{KATEGORIE_NAME[ex.kategorie]}</span>
+          <span className="tag">{V.kategorieName(ex.kategorie)}</span>
           <IntensitaetBalken wert={ex.intensitaet} text />
         </span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
+        {!V.schmerz && <LetztesMal gefuehl={lastEntry(ex.id, sessions)?.gefuehl} />}
         <details style={{ marginTop: 6 }}>
           <summary className="muted" style={{ fontSize: 15, cursor: 'pointer', minHeight: 32 }}>So geht’s</summary>
           <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>
@@ -362,13 +365,13 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       </div>
 
       {draft.phase === 'sets' && isRouten && (
-        <RoutenView entry={entry} schwelle={settings.schwelleUebungPausieren}
-          onAdd={(schmerz) => update((d) => { d.entries[d.current].sets.push({ done: true, werte: { schmerz } }); return d; })}
+        <RoutenView entry={entry} ex={ex} schwelle={settings.schwelleUebungPausieren}
+          onAdd={(werte) => update((d) => { d.entries[d.current].sets.push({ done: true, werte }); return d; })}
           onRemoveLast={() => update((d) => { d.entries[d.current].sets.pop(); return d; })}
           onFinish={() => update((d) => {
             const e = d.entries[d.current];
             const werte = e.sets.map((s) => Number(s.werte?.schmerz ?? 0));
-            if (werte.length) e.schmerzWert = Math.max(...werte);
+            if (V.schmerz && werte.length) e.schmerzWert = Math.max(...werte);
             d.phase = 'feedback';
             return d;
           })}
@@ -404,7 +407,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
             />
           )}
 
-          {openSet && !satzPause && !guided && ex.messart === 'zeit' && (
+          {openSet && !satzPause && !guided && zeitArt && (
             <HoldTimer
               key={`${draft.current}-${setIdx}`}
               target={Number(getSetValue(openSet, 'sekunden') ?? variant.zielSekunden ?? 20)}
@@ -468,7 +471,32 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         </>
       )}
 
-      {draft.phase === 'feedback' && (
+      {draft.phase === 'feedback' && !V.schmerz && (
+        <div className="stack" style={{ gap: 14, flex: 1 }}>
+          <section className="card stack" style={{ gap: 14 }}>
+            <h2 style={{ fontSize: 22 }}>Geschafft! Wie lief’s?</h2>
+            <div className="grid3" style={{ gap: 8 }}>
+              {([['leicht', 'Leicht', 'down'], ['passt', 'Passt', 'equal'], ['hart', 'Hart', 'up']] as const).map(([k, label, icon]) => (
+                <button key={k} className="chip" aria-pressed={entry.gefuehl === k} style={{ height: 92, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                  onClick={() => update((d) => { d.entries[d.current].gefuehl = k; d.entries[d.current].feedback = 'gleich'; return d; })}>
+                  <Icon name={icon} size={26} stroke={2.5} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="small muted">{entry.gefuehl === 'leicht' ? 'Dann nächstes Mal etwas mehr Gewicht oder eine kleinere Leiste.' : entry.gefuehl === 'hart' ? 'Gut am Limit. Achte auf volle Pausen und saubere Ausführung.' : 'Merkt sich die App und zeigt es dir beim nächsten Mal.'}</p>
+          </section>
+          <div className="stack" style={{ marginTop: 'auto', gap: 6 }}>
+            {next && <span className="small muted">Als Nächstes: {next}</span>}
+            <button className="btn" disabled={!entry.gefuehl} onClick={goNext}>
+              {next ? 'Weiter' : 'Training abschließen'}
+            </button>
+            <button className="btn ghost" onClick={() => { update((d) => { d.entries[d.current].feedback = 'gleich'; return d; }); setTimeout(goNext, 0); }}>Überspringen</button>
+          </div>
+        </div>
+      )}
+
+      {draft.phase === 'feedback' && V.schmerz && (
         <div className="stack" style={{ gap: 14, flex: 1 }}>
           <section className="card stack" style={{ gap: 14 }}>
             <h2 style={{ fontSize: 22 }}>Geschafft! Wie hat sich der Rücken angefühlt?</h2>
@@ -556,7 +584,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
                 <div key={i} className="stack" style={{ gap: 2, opacity: aktiv ? 1 : 0.5 }}>
                   <span style={{ fontWeight: 700, fontSize: 17 }}>{ex?.name ?? 'Unbekannte Übung'}{ex?.pausiert ? ' · pausiert' : ''}</span>
                   <span className="row small muted" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    {zielText(v, ex)}{ex ? ` · ${KATEGORIE_NAME[ex.kategorie]}` : ''}
+                    {zielText(v, ex)}{ex ? ` · ${V.kategorieName(ex.kategorie)}` : ''}
                     {ex && <IntensitaetBalken wert={ex.intensitaet} />}
                   </span>
                 </div>
@@ -567,7 +595,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
           <details className="card" style={{ padding: '12px 16px' }}>
             <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Grundregeln</summary>
             <ul className="stack" style={{ gap: 8, paddingLeft: 18, marginTop: 8, fontSize: 15, lineHeight: 1.45 }}>
-              {[...GRUNDREGELN, ...(unit.items.some((i) => exById(i.exerciseId)?.messart === 'routen') ? [] : [REGEL_ABSTEIGEN])].map((r) => <li key={r}>{r}</li>)}
+              {[...V.grundregeln, ...(V.regelAbsteigen && !unit.items.some((i) => exById(i.exerciseId)?.messart === 'routen') ? [V.regelAbsteigen] : [])].map((r) => <li key={r}>{r}</li>)}
             </ul>
           </details>
 
@@ -649,7 +677,70 @@ function AbschlussView({ id, settings, checked, onToggle, onDone }: {
   );
 }
 
-function RoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
+function RoutenView({ entry, ex, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
+  entry: DraftEntry; ex: Exercise; schwelle: number; onAdd: (werte: Record<string, ParamWert>) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
+}) {
+  if (V.routen.param === 'grad') return <GradView entry={entry} ex={ex} onAdd={onAdd} onRemoveLast={onRemoveLast} onFinish={onFinish} onSkip={onSkip} />;
+  return <SchmerzRoutenView entry={entry} schwelle={schwelle} onAdd={(schmerz) => onAdd({ schmerz })} onRemoveLast={onRemoveLast} onFinish={onFinish} onSkip={onSkip} />;
+}
+
+/** LOCKED: jeden Boulder bzw. jede Route mit Grad und Top/Versuch eintragen. */
+function GradView({ entry, ex, onAdd, onRemoveLast, onFinish, onSkip }: {
+  entry: DraftEntry; ex: Exercise; onAdd: (werte: Record<string, ParamWert>) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
+}) {
+  const skala = V.routen.skala?.(ex.name) ?? [];
+  const route = /route/i.test(ex.name);
+  const [top, setTop] = useState(true);
+  const tops = entry.sets.filter((s) => s.werte?.top !== 'nein').length;
+  return (
+    <div className="stack" style={{ gap: 14, flex: 1 }}>
+      <section className="card spread" style={{ gap: 4 }}>
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="display" style={{ fontWeight: 800, fontSize: 48, lineHeight: 1 }}>{entry.sets.length}</span>
+          <span className="muted small">{route ? 'Routen' : 'Boulder'} eingetragen</span>
+        </div>
+        <div className="stack" style={{ gap: 2, alignItems: 'flex-end' }}>
+          <span className="display" style={{ fontWeight: 800, fontSize: 30, lineHeight: 1, color: 'var(--orange)' }}>{tops}</span>
+          <span className="muted small">{route ? 'durchgestiegen' : 'Tops'}</span>
+        </div>
+      </section>
+
+      <section className="card stack" style={{ gap: 10 }}>
+        <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          <button className="chip" aria-pressed={top} onClick={() => setTop(true)}>{route ? 'Durchstieg' : 'Top'}</button>
+          <button className="chip" aria-pressed={!top} onClick={() => setTop(false)}>Versuch</button>
+        </div>
+        <span className="small muted">Grad antippen zum Eintragen:</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>
+          {skala.map((g) => (
+            <button key={g} className="chip" style={{ minHeight: 44, padding: 0, fontSize: 14 }} aria-label={`${g} ${top ? 'Top' : 'Versuch'} eintragen`}
+              onClick={() => onAdd({ grad: g, top: top ? 'ja' : 'nein' })}>{g}</button>
+          ))}
+        </div>
+        <button className="btn ghost small" onClick={() => onAdd({ top: top ? 'ja' : 'nein' })}>Ohne Grad eintragen</button>
+      </section>
+
+      {entry.sets.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          {entry.sets.map((s, i) => (
+            <div key={i} className="spread small" style={{ padding: '4px 4px' }}>
+              <span>{route ? 'Route' : 'Boulder'} {i + 1}{s.werte?.grad ? ` · ${s.werte.grad}` : ''}</span>
+              <span className="muted">{s.werte?.top === 'nein' ? 'Versuch' : route ? 'Durchstieg' : 'Top'}</span>
+            </div>
+          ))}
+          <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onRemoveLast}>Letzten Eintrag entfernen</button>
+        </div>
+      )}
+
+      <div className="stack" style={{ marginTop: 'auto' }}>
+        <button className="btn secondary" disabled={entry.sets.length === 0} onClick={onFinish}>Fertig</button>
+        {entry.sets.length === 0 && <button className="btn ghost" onClick={onSkip}>Heute auslassen</button>}
+      </div>
+    </div>
+  );
+}
+
+function SchmerzRoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
   entry: DraftEntry; schwelle: number; onAdd: (schmerz: number) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
 }) {
   const [frage, setFrage] = useState(false);
@@ -696,6 +787,12 @@ function RoutenView({ entry, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: 
       </div>
     </div>
   );
+}
+
+function LetztesMal({ gefuehl }: { gefuehl: Gefuehl | undefined }) {
+  if (!gefuehl) return null;
+  const text = { leicht: 'Letztes Mal leicht – heute etwas mehr?', passt: 'Letztes Mal: passte gut.', hart: 'Letztes Mal hart – Last halten, sauber bleiben.' }[gefuehl];
+  return <p className="small" style={{ marginTop: 4, color: 'var(--orange-dark)', fontWeight: 600 }}>{text}</p>;
 }
 
 function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exercise | undefined }) {

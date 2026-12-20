@@ -1,32 +1,40 @@
 // Punkte: 1 Punkt pro erledigtem Satz, je nach Kategorie der Übung
-// für Gesundheit, Bouldern oder halb/halb.
+// für die Punkte-Arten der App (BackUp: Gesundheit/Bouldern, LOCKED: Finger, Zug, …).
 import type { Exercise, Kategorie, Punkte, Session, SessionEintrag } from '../types';
+import { V, type PunkteArtDef } from '../variant';
 import { sessionDay } from './rules';
 import { addDays, weekStart } from './dates';
 
-export const PUNKTE_NAME = { gesundheit: 'Gesundheit', bouldern: 'Bouldern' } as const;
-export const PUNKTE_FARBE = { gesundheit: '#3E8E41', bouldern: '#E2550B' } as const;
-export const PUNKTE_HELL = { gesundheit: '#DDEBDD', bouldern: '#FFE3CC' } as const;
-export const PUNKTE_ICON = { gesundheit: 'leaf', bouldern: 'mountain' } as const;
-export type PunkteArt = keyof typeof PUNKTE_NAME;
-export const PUNKTE_ARTEN: PunkteArt[] = ['gesundheit', 'bouldern'];
+const ARTEN = () => V.punkteArten;
+const map = (f: (a: PunkteArtDef) => string): Record<string, string> => Object.fromEntries(ARTEN().map((a) => [a.id, f(a)]));
 
-export const NULL_PUNKTE: Punkte = { gesundheit: 0, bouldern: 0 };
+export const PUNKTE_NAME: Record<string, string> = map((a) => a.name);
+export const PUNKTE_FARBE: Record<string, string> = map((a) => a.farbe);
+export const PUNKTE_HELL: Record<string, string> = map((a) => a.hell);
+export const PUNKTE_ICON: Record<string, string> = map((a) => a.icon);
+export type PunkteArt = string;
+export const PUNKTE_ARTEN: PunkteArt[] = ARTEN().map((a) => a.id);
+
+export const NULL_PUNKTE: Punkte = Object.fromEntries(PUNKTE_ARTEN.map((a) => [a, 0]));
 
 export function anteil(k: Kategorie | undefined): Punkte {
-  if (k === 'bouldern') return { gesundheit: 0, bouldern: 1 };
-  if (k === 'beide') return { gesundheit: 0.5, bouldern: 0.5 };
-  return { gesundheit: 1, bouldern: 0 };
+  return { ...NULL_PUNKTE, ...V.anteil(k) };
 }
 
 export function add(a: Punkte, b: Punkte): Punkte {
-  return { gesundheit: a.gesundheit + b.gesundheit, bouldern: a.bouldern + b.bouldern };
+  const r: Punkte = { ...NULL_PUNKTE };
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) r[k] = (a[k] ?? 0) + (b[k] ?? 0);
+  return r;
+}
+
+export function summe(p: Punkte): number {
+  return PUNKTE_ARTEN.reduce((s, a) => s + (p[a] ?? 0), 0);
 }
 
 export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punkte {
   const n = e.saetze.length;
   const a = anteil(ex?.kategorie);
-  return { gesundheit: a.gesundheit * n, bouldern: a.bouldern * n };
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v * n]));
 }
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
@@ -55,27 +63,7 @@ export function punkteVerlauf(sessions: Session[], exercises: Exercise[], today:
   });
 }
 
-/** Benötigte Gesamtpunkte für ein Level: 0, 25, 75, 150, 250, … */
-export function levelSchwelle(level: number): number {
-  return (25 * (level - 1) * level) / 2;
-}
-
-export interface LevelInfo {
-  level: number;
-  /** Punkte im aktuellen Level */
-  imLevel: number;
-  /** Punkte von diesem bis zum nächsten Level */
-  spanne: number;
-  bisNaechstes: number;
-}
-
-export function levelInfo(punkte: number): LevelInfo {
-  let level = 1;
-  while (punkte >= levelSchwelle(level + 1)) level++;
-  const start = levelSchwelle(level);
-  const spanne = levelSchwelle(level + 1) - start;
-  return { level, imLevel: punkte - start, spanne, bisNaechstes: levelSchwelle(level + 1) - punkte };
-}
+export { levelSchwelle, levelInfo, type LevelInfo } from './levels';
 
 /** Punkte hübsch: ganze Zahlen ohne Komma, sonst mit einer Nachkommastelle. */
 export function fmtPunkte(n: number): string {

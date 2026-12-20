@@ -32,7 +32,13 @@ export function zielText(v: UnitItem, ex: Exercise | undefined): string {
   const wdh = h ? (h.includes(' ') ? h : `${h} Wdh`) : `${v.zielWdh ?? 10} Wdh`;
   let inner: string;
   if (v.halteSekunden) inner = `${wdh}${seite} · ${v.halteSekunden} s halten`;
-  else if (ex?.messart === 'zeit') inner = `${v.zielSekunden ?? 20} s${seite}`;
+  else if (ex?.messart === 'zeit') inner = `${sek(v.zielSekunden ?? 20)}${seite}`;
+  else if (ex?.messart === 'gewicht_zeit') inner = `${v.zielSekunden ?? 10} s${seite}${v.zielGewicht ? ` · ${v.zielGewicht > 0 ? '+' : '−'}${String(Math.abs(v.zielGewicht)).replace('.', ',')} kg` : ''}`;
   else inner = `${wdh}${seite}${v.zielGewicht ? ` · ${v.zielGewicht} kg` : ''}`;
   return `${v.saetze} × ${inner}`;
+}
+
+/** 45 → „45 s“, 1200 → „20 min“ */
+function sek(s: number): string {
+  return s >= 120 && s % 60 === 0 ? `${s / 60} min` : `${s} s`;
 }

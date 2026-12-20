@@ -1,6 +1,7 @@
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { Celebration } from '../logic/engine';
+import { V } from '../variant';
 
 export function ScreenHeader({ title, onBack, backLabel = 'Zurück', right }: { title?: string; onBack?: () => void; backLabel?: string; right?: ReactNode }) {
   return (
@@ -25,10 +26,10 @@ export function Ring({ value, max, size = 92, stroke = 11, children, label }: { 
   return (
     <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
       <svg role="img" aria-label={label} width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#FFE3CC" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: 'var(--peach)' }} strokeWidth={stroke} />
         {frac > 0 && (
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E2550B" strokeWidth={stroke} strokeLinecap="round"
-            strokeDasharray={`${c * frac} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dasharray .4s' }} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round"
+            strokeDasharray={`${c * frac} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ stroke: 'var(--orange)', transition: 'stroke-dasharray .4s' }} />
         )}
       </svg>
       <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>{children}</div>
@@ -149,7 +150,7 @@ export function EmergencyNotice() {
   );
 }
 
-export function LineChart({ points, max, unit, emptyText, color = '#E2550B', height = 170 }: {
+export function LineChart({ points, max, unit, emptyText, color = 'var(--orange)', height = 170 }: {
   points: { label: string; value: number; color?: string }[];
   max?: number; unit?: string; emptyText: string; color?: string; height?: number;
 }) {
@@ -166,22 +167,22 @@ export function LineChart({ points, max, unit, emptyText, color = '#E2550B', hei
     <svg role="img" aria-label={`Diagramm, zuletzt ${last.value}${unit ? ' ' + unit : ''}`} viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }}>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#F0DCCB" strokeWidth="1" />
-          <text x={padL - 6} y={y(t) + 4} fontSize="11" textAnchor="end" fill="#75624F">{t}</text>
+          <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--line)' }} strokeWidth="1" />
+          <text x={padL - 6} y={y(t) + 4} fontSize="11" textAnchor="end" style={{ fill: 'var(--muted)' }}>{t}</text>
         </g>
       ))}
-      <path d={path} fill="none" stroke={color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" style={{ stroke: color }} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={y(p.value)} r={points.length > 40 ? 2.5 : 4} fill={p.color ?? color} />
+        <circle key={i} cx={x(i)} cy={y(p.value)} r={points.length > 40 ? 2.5 : 4} style={{ fill: p.color ?? color }} />
       ))}
       {points.map((p, i) => (i % labelEvery === 0 || i === points.length - 1) && (
-        <text key={'l' + i} x={x(i)} y={H - 6} fontSize="11" textAnchor="middle" fill="#75624F">{p.label}</text>
+        <text key={'l' + i} x={x(i)} y={H - 6} fontSize="11" textAnchor="middle" style={{ fill: 'var(--muted)' }}>{p.label}</text>
       ))}
     </svg>
   );
 }
 
-const CONFETTI_COLORS = ['#E2550B', '#F5A46E', '#FFE3CC', '#3E8E41', '#F5C211'];
+const CONFETTI_COLORS = V.id === 'locked' ? ['#C8F03C', '#22D3EE', '#A78BFA', '#FB7185', '#34D399'] : ['#E2550B', '#F5A46E', '#FFE3CC', '#3E8E41', '#F5C211'];
 
 export function CelebrationModal({ item, onClose }: { item: Celebration; onClose: () => void }) {
   useEffect(() => {

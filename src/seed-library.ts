@@ -8,7 +8,7 @@
 
 import type { ParamDef } from './types';
 import type { SeedExercise } from './seed';
-import { katalog } from './logic/params';
+import { katalog } from './logic/param-katalog';
 
 const BRACING = 'Bauch leicht anspannen, Rücken neutral.';
 const ABSTEIGEN = 'Nicht abspringen – auf einen Kasten absteigen.';

@@ -1,9 +1,11 @@
 // Verknüpft Regeln mit der Datenbank: Wochen auswerten, Serie, Erfolge, Pausieren.
 import { db, getSettings } from '../db';
-import type { Achievement, Exercise, Session } from '../types';
-import { ACHIEVEMENTS, pbAchievementId, type AchievementContext } from './achievements';
+import type { Achievement, Exercise, Session, TestErgebnis } from '../types';
+import { pbAchievementId, type AchievementContext } from './achievements';
+import { V } from '../variant';
+import { besterWert, formatTestWert, testBestwerte, testWert } from './tests';
 import { dayKey, daysBetween, weekStart } from './dates';
-import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_NAME } from './points';
+import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_ICON, PUNKTE_NAME } from './points';
 import {
   computeStreak,
   evaluateWeeks,
@@ -24,13 +26,16 @@ export interface Celebration {
 }
 
 export async function buildContext(): Promise<AchievementContext> {
-  const [sessions, painLogs, stats, exercises] = await Promise.all([db.sessions.toArray(), db.painLogs.toArray(), db.stats.get('main'), db.exercises.toArray()]);
+  const [sessions, painLogs, stats, exercises, tests] = await Promise.all([
+    db.sessions.toArray(), db.painLogs.toArray(), db.stats.get('main'), db.exercises.toArray(), db.tests.toArray()
+  ]);
   const today = dayKey();
   const first = sessions.map(sessionDay).sort()[0];
   const p = gesamtPunkte(sessions, exercises);
   return {
-    punkteGesundheit: p.gesundheit,
-    punkteBouldern: p.bouldern,
+    punkte: p,
+    testBest: testBestwerte(V.tests, tests),
+    testsGesamt: tests.length,
     schmerzarmeWochen: schmerzarmeWochen(painLogs, today),
     einheitenGesamt: sessions.length,
     besteSerie: stats?.besteSerie ?? 0,
@@ -75,7 +80,7 @@ export async function refresh(): Promise<Celebration[]> {
   await db.stats.put({ id: 'main', aktuelleSerie: streak.aktuell, besteSerie, einheitenGesamt: sessions.length });
 
   const ctx = await buildContext();
-  for (const def of ACHIEVEMENTS) {
+  for (const def of V.achievements) {
     if (!def.progress) continue;
     const p = def.progress(ctx);
     if (p.current >= p.target) {
@@ -106,10 +111,10 @@ export async function saveSession(session: Session): Promise<SaveResult> {
   const vorher = gesamtPunkte(previous, exercises);
   session.punkte = berechnePunkte(session.eintraege, exercises);
   for (const art of PUNKTE_ARTEN) {
-    const alt = levelInfo(vorher[art]).level;
-    const neu = levelInfo(vorher[art] + session.punkte[art]).level;
+    const alt = levelInfo(vorher[art] ?? 0).level;
+    const neu = levelInfo((vorher[art] ?? 0) + (session.punkte[art] ?? 0)).level;
     if (neu > alt) {
-      celebrations.push({ titel: `${PUNKTE_NAME[art]}: Level ${neu}!`, text: `Du bist aufgestiegen. Weiter so – jeder Satz zählt.`, icon: art === 'gesundheit' ? 'leaf' : 'mountain' });
+      celebrations.push({ titel: `${PUNKTE_NAME[art]}: Level ${neu}!`, text: `Du bist aufgestiegen. Weiter so – jeder Satz zählt.`, icon: PUNKTE_ICON[art] });
     }
   }
 
@@ -129,4 +134,22 @@ export async function saveSession(session: Session): Promise<SaveResult> {
 
   celebrations.push(...(await refresh()));
   return { celebrations, paused };
+}
+
+/** Speichert ein Testergebnis und feiert neue Bestwerte. */
+export async function saveTest(e: TestErgebnis): Promise<Celebration[]> {
+  const def = V.tests.find((t) => t.id === e.testId);
+  const vorher = await db.tests.toArray();
+  const celebrations: Celebration[] = [];
+  if (e.koerpergewicht) await db.settings.update('main', { koerpergewicht: e.koerpergewicht });
+  await db.tests.put(e);
+  if (def) {
+    const alt = besterWert(def, vorher);
+    const neu = testWert(def, e);
+    if (neu !== null && alt !== null && neu > alt) {
+      celebrations.push({ titel: `Neuer Bestwert: ${def.kurz}`, text: `${formatTestWert(def, neu)} – vorher ${formatTestWert(def, alt)}.`, icon: 'bolt' });
+    }
+  }
+  celebrations.push(...(await refresh()));
+  return celebrations;
 }
