@@ -1,8 +1,8 @@
 # Trainings-App – Spezifikation
 
 ## Ziel
-Eine einfache Trainings-App (PWA) für eine Nutzerin mit iPhone 17. Sie hat Rückenprobleme mit Verdacht auf Bandscheibenvorfall und pausiert deshalb das Bouldern.
-Damit soll sie (1) den unteren Rücken und den Rumpf aufbauen und (2) Kletterkraft aufbauen, damit sie in 1–2 Jahren stärker ins Bouldern zurückkehrt.
+Eine einfache Trainings-App (PWA) fürs iPhone.
+Damit soll die Nutzerin (1) den unteren Rücken und den Rumpf aufbauen und (2) Kletterkraft aufbauen, um später stärker ins Bouldern zurückzukehren.
 Achievements sollen sie motivieren. Die App darf **für die Nutzerin nie technisch wirken** (keine Begriffe wie JSON oder Datenbank).
 
 ## Technik
