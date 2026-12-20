@@ -40,19 +40,40 @@ Wie bisher: 1 Punkt pro Satz, Level je Kategorie, Übungen können zu zwei Kateg
 - **Antagonisten:** Liegestütz/Ringliegestütz, Dips, Schulterdrücken, Außenrotation, Y-T-W, Face Pulls, Reverse Wrist Curls, Fingerstrecker mit Band.
 - **Mobility:** Frog, Hüftbeuger, Pancake, aktiver High Step, Tiefe Hocke, Schulter-Dislocates, Brustwirbel-Rotation, Unterarm-Dehnung.
 
-## 4. Vordefinierte Trainings (Vorschlag)
+## 4. Trainings-Katalog (Vorschlag)
 
-| Training | Inhalt | Dauer |
-|---|---|---|
-| **Max Finger & Zug** | Aufwärmen → Max Hangs 20 mm 5×10 s (~85 %) → Klimmzug mit Gewicht 5×3 → Lock-offs → kurzer Core | 60–75 min |
-| **Limit & Power** | Limit Bouldern (3–5 Züge, viel Pause) → Campus Ladders oder Power Pulls | 75–90 min |
-| **Kraftausdauer** | Boulder Triples oder 4×4 → Repeaters 7:3 | 60 min |
-| **Core** | Front-Lever-Progression, Toes to Bar, Scheibenwischer, Ab Wheel | 30–40 min |
-| **Antagonisten & Schulter** | Ringliegestütz, Dips, Schulterdrücken, Außenrotation, Y-T-W, Reverse Wrist Curls | 40 min |
-| **Mobility** | Frog, Pancake, Hüftbeuger, aktiver High Step, Schulter, Unterarme | 20–30 min |
-| **Finger-Pflege** (optional, täglich) | Abrahangs leicht, 10 min | 10 min |
+Viele fertige Trainings; du markierst deine mit ⭐ **Favorit**. Favoriten stehen oben, und „Nächstes Training“ wählt nur aus Favoriten.
 
-Wochenidee: max. 2 harte Tage (Max Finger & Zug, Limit & Power), dazu Kraftausdauer; Core/Antagonisten/Mobility an leichten Tagen oder angehängt.
+| Kategorie | Training | Inhalt | Dauer |
+|---|---|---|---|
+| Finger | **Max Hangs** | 20 mm, 5×10 s mit Zusatzgewicht (~85 %), 3 min Pause | 30 min |
+| Finger | **Min Edge** | kleinste Leiste ohne Gewicht, 5×10 s | 25 min |
+| Finger | **Einarmig hängen** | je Arm 4×7 s, ggf. mit Entlastung | 30 min |
+| Finger | **Repeaters 7:3** | 3–5 Serien à 6× (7 s hängen / 3 s Pause) | 30 min |
+| Finger | **Griffvielfalt** | Halbkrimp, offen, Pinch, Sloper je 3×10 s | 35 min |
+| Finger | **Finger-Pflege** | Abrahangs leicht, 10 s / 20 s, 10 min | 10 min |
+| Zug & Power | **Klimmzugkraft** | Klimmzug mit Gewicht 5×3, Lock-offs 90°/120° | 40 min |
+| Zug & Power | **Einarm-Progression** | Offset-Klimmzug, Archer, Typewriter, Einarm-Lock-off | 40 min |
+| Zug & Power | **Campus & Power** | Campus Ladders, Max Reach, Power Pulls | 40 min |
+| Wand | **Limit Bouldern** | 3–5 Züge am Limit, 3–5 min Pause | 60–90 min |
+| Wand | **Boulder Triples** | harter Boulder 3× in 5 min, 4–6 Runden | 45 min |
+| Wand | **4×4** | 4 Boulder am Stück, 4 Runden | 40 min |
+| Wand | **Board-Session** | Moon/Kilter, Benchmarks + Projekte | 60 min |
+| Wand | **Projekt-Session** | Projekt ausbouldern/einhängen, Züge isolieren | 60–120 min |
+| Wand | **Routen-Pyramide** | Vorstieg/Toprope aufsteigend bis Limit und zurück | 90 min |
+| Wand | **ARC / Volumen** | 20–30 min leicht durchgehend klettern, 2–3× | 60 min |
+| Core | **Front-Lever-Session** | Progression halten, Front-Lever-Rows, Negativ-freie Varianten | 30 min |
+| Core | **Core-Zirkel** | Toes to Bar, Scheibenwischer, Ab Wheel, Hollow Body | 30 min |
+| Antagonisten | **Antagonisten & Schulter** | Ringliegestütz, Dips, Schulterdrücken, Außenrotation, Y-T-W | 40 min |
+| Antagonisten | **Unterarm-Ausgleich** | Reverse Wrist Curls, Fingerstrecker Band, Pronation/Supination | 20 min |
+| Mobility | **Hüfte & High Step** | Frog, Pancake, Hüftbeuger, aktiver High Step, tiefe Hocke | 25 min |
+| Mobility | **Schulter & Brustwirbel** | Dislocates, Brustwirbel-Rotation, Lat-Dehnung | 20 min |
+| Mobility | **Ganzkörper-Mobility** | Mix aus Hüfte, Schulter, Unterarmen | 30 min |
+| Kombi | **Max Finger & Zug** | Max Hangs + Klimmzugkraft + kurzer Core | 75 min |
+| Kombi | **Bouldertag komplett** | Aufwärmen, Limit Bouldern, Triples, Antagonisten | 120 min |
+| Kombi | **Kurz & knackig** | Max Hangs 3×, Klimmzug mit Gewicht 3×, Core-Zirkel kurz | 30 min |
+
+Wochenidee: max. 2 harte Tage (Finger/Zug, Limit/Power), dazu Kraftausdauer; Core/Antagonisten/Mobility an leichten Tagen oder angehängt.
 
 ## 5. Gamification-Ideen
 
@@ -62,7 +83,7 @@ Wochenidee: max. 2 harte Tage (Max Finger & Zug, Limit & Power), dazu Kraftausda
 
 ## 6. Offene Fragen
 
-1. Kategorie **Wand** mit rein oder nur Off-the-wall-Training?
+1. ~~Wand~~ → ja, mit drin.
 2. Tests mit Verlauf (Zusatzgewicht, % KG) gewünscht?
 3. Campus Board vorhanden/gewünscht? Welches Equipment gibt es (Hangboard, Ringe, Gewichte, Board)?
 4. Name der App.
