@@ -160,6 +160,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const [gewinn, setGewinn] = useState<{ punkte: Punkte; vorher: Punkte } | null>(null);
   const [satzPause, setSatzPause] = useState<number | null>(null);
   const saving = useRef(false);
+  const wischStart = useRef<{ x: number; y: number } | null>(null);
   const phaseRef = useRef(draft.phase);
   phaseRef.current = draft.phase;
 
@@ -370,6 +371,25 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     window.scrollTo(0, 0);
   };
 
+  /** Wischen: links = nächste Übung, rechts = vorige (LOCKED). */
+  const wischen = V.schmerz ? {} : {
+    onTouchStart: (e: React.TouchEvent) => {
+      const t = e.touches[0];
+      // Nicht in der Übungsleiste (die scrollt selbst) und nicht mit mehreren Fingern
+      wischStart.current = e.touches.length === 1 && !(e.target as HTMLElement).closest('.chip-scroll, input, .celebrate') ? { x: t.clientX, y: t.clientY } : null;
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const st = wischStart.current;
+      wischStart.current = null;
+      if (!st || (draft.phase !== 'sets' && draft.phase !== 'feedback')) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const ziel = activeIdx[pos + (dx < 0 ? 1 : -1)];
+      if (ziel !== undefined) springe(ziel);
+    }
+  };
+
   const skip = () => {
     if (doneCount > 0) {
       update((d) => ({ ...d, phase: 'feedback' }));
@@ -383,7 +403,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   };
 
   return (
-    <div className="screen">
+    <div className="screen" {...wischen}>
       <div className="row">
         <button className="icon-btn" aria-label="Training beenden" onClick={() => setConfirmExit(true)}>
           <Icon name="close" size={20} stroke={2.5} />
