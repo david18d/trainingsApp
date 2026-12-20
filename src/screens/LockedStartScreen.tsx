@@ -81,14 +81,14 @@ export function LockedStartScreen() {
         {PUNKTE_ARTEN.map((a) => {
           const info = levelInfo(gesamt[a] ?? 0);
           return (
-            <div key={a} className="cat-tile" aria-label={`${PUNKTE_NAME[a]} Level ${info.level}`}>
+            <button key={a} className="cat-tile" style={{ textAlign: 'left', width: '100%', cursor: 'pointer', font: 'inherit', color: 'inherit' }} aria-label={`${PUNKTE_NAME[a]} Level ${info.level}`} onClick={() => app.push({ name: 'kategorie', art: a })}>
               <div className="spread" style={{ gap: 6 }}>
                 <span style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{PUNKTE_NAME[a]}</span>
                 <b className="display" style={{ color: PUNKTE_FARBE[a], fontSize: 18 }}>L{info.level}</b>
               </div>
               <span className="bar" style={{ height: 6, marginTop: 8 }}><span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[a] }} /></span>
               {(woche[a] ?? 0) > 0 && <span className="small" style={{ color: PUNKTE_FARBE[a], fontWeight: 600, marginTop: 4, display: 'block' }}>+{fmtPunkte(woche[a])} diese Woche</span>}
-            </div>
+            </button>
           );
         })}
       </div>

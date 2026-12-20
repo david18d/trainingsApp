@@ -8,6 +8,7 @@ import { V } from './variant';
 import { loadDraft } from './screens/training-draft';
 import { StartScreen } from './screens/StartScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
+import { KategorieScreen } from './screens/KategorieScreen';
 import { PainScreen, PainDiaryScreen } from './screens/PainScreen';
 import { UnitsScreen, UnitEditScreen } from './screens/UnitsScreen';
 import { ExercisesScreen, ExerciseEditScreen } from './screens/ExercisesScreen';
@@ -149,6 +150,7 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
           {r.name === 'settings' && <SettingsScreen />}
           {r.name === 'mehr' && <MoreScreen overlay />}
           {r.name === 'test' && <TestEditScreen testId={r.testId} />}
+          {r.name === 'kategorie' && <KategorieScreen art={r.art} />}
         </div>
       ))}
 

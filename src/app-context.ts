@@ -12,7 +12,8 @@ export type Route =
   | { name: 'exerciseEdit'; id?: string }
   | { name: 'settings' }
   | { name: 'mehr' }
-  | { name: 'test'; testId: string };
+  | { name: 'test'; testId: string }
+  | { name: 'kategorie'; art: string };
 
 export interface AppApi {
   tab: Tab;
