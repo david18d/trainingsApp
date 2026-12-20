@@ -84,6 +84,6 @@ Wochenidee: max. 2 harte Tage (Finger/Zug, Limit/Power), dazu Kraftausdauer; Cor
 ## 6. Offene Fragen
 
 1. ~~Wand~~ → ja, mit drin.
-2. Tests mit Verlauf (Zusatzgewicht, % KG) gewünscht?
-3. Campus Board vorhanden/gewünscht? Welches Equipment gibt es (Hangboard, Ringe, Gewichte, Board)?
-4. Name der App.
+2. ~~Tests~~ → ja (alles Sinnvolle rein).
+3. ~~Equipment~~ → zwei voll ausgestattete Boulderhallen: alle Boards, Gewichte, Campus.
+4. Name + Design: anderes Design als BackUp, kein warmes Orange, kühle „locked in“-Trainingsfarbe. Vorschläge: A LOCKED (Schwarz + Volt), B Sendung (Nachtblau + Eis), C CRUX (Ultraviolett + Mint), D Lock-Off (Kalkweiß + Elektroblau).
