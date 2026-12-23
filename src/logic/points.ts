@@ -41,19 +41,19 @@ export function stundenPunkte(ex: Exercise | undefined): Punkte | null {
   return Object.fromEntries(Object.entries(verteilung).map(([k, v]) => [k, (v / gesamt) * proStunde]));
 }
 
-/** Auf halbe Punkte gerundet */
-const halb = (n: number) => Math.round(n * 2) / 2;
+/** Auf Viertelpunkte gerundet, damit jede Stufe schon bei einem Satz einen Unterschied macht */
+export const viertel = (n: number) => Math.round(n * 4) / 4;
 
 export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punkte {
   const proStunde = stundenPunkte(ex);
   // Ältere Einträge ohne Minuten zählen weiter pro Satz
   if (proStunde && e.minuten !== undefined) {
-    return Object.fromEntries(Object.entries(proStunde).map(([k, v]) => [k, halb((v * e.minuten!) / 60)]));
+    return Object.fromEntries(Object.entries(proStunde).map(([k, v]) => [k, viertel((v * e.minuten!) / 60)]));
   }
   // Lange Sätze (z. B. 20 min ARC) zählen wie Zeit, jeder Satz aber mindestens 1
   const n = e.saetze.reduce((sum, s) => sum + Math.max(1, ((s.sekunden ?? 0) / 3600) * V.stundenBasis), 0) * V.punkteFaktor(ex);
   const a = anteil(ex?.kategorie);
-  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, halb(v * n)]));
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, viertel(v * n)]));
 }
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
@@ -70,11 +70,15 @@ export function planPunkte(items: UnitItem[], exercises: Exercise[]): Punkte {
 
 /**
  * Immer mit den aktuellen Faktoren gerechnet, damit alte und neue Trainings vergleichbar bleiben.
- * Fehlt eine Übung, gelten die beim Speichern festgehaltenen Punkte.
+ * Gibt es eine Übung nicht mehr, zählt für sie ihr Anteil an den beim Speichern festgehaltenen Punkten.
  */
 export function sessionPunkte(s: Session, exercises: Exercise[]): Punkte {
-  const vollstaendig = s.eintraege.every((e) => exercises.some((x) => x.id === e.exerciseId));
-  return s.punkte && !vollstaendig ? s.punkte : berechnePunkte(s.eintraege, exercises);
+  const bekannt = s.eintraege.filter((e) => exercises.some((x) => x.id === e.exerciseId));
+  if (!s.punkte || bekannt.length === s.eintraege.length) return berechnePunkte(s.eintraege, exercises);
+  const gewicht = (l: SessionEintrag[]) => l.reduce((sum, e) => sum + Math.max(1, e.saetze.length), 0);
+  const anteilFehlt = 1 - gewicht(bekannt) / gewicht(s.eintraege);
+  const rest = Object.fromEntries(Object.entries(s.punkte).map(([k, v]) => [k, viertel(v * anteilFehlt)]));
+  return add(berechnePunkte(bekannt, exercises), rest);
 }
 
 export function gesamtPunkte(sessions: Session[], exercises: Exercise[]): Punkte {
@@ -96,7 +100,7 @@ export function punkteVerlauf(sessions: Session[], exercises: Exercise[], today:
 
 export { levelSchwelle, levelInfo, type LevelInfo } from './levels';
 
-/** Punkte hübsch: ganze Zahlen ohne Komma, sonst mit einer Nachkommastelle. */
+/** Punkte hübsch: ganze Zahlen ohne Komma, sonst mit bis zu zwei Nachkommastellen. */
 export function fmtPunkte(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+  return Number.isInteger(n) ? String(n) : n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 }

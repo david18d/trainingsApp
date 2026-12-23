@@ -8,7 +8,7 @@ import { NumField, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, istFingerHart, neuesItem, zielText } from '../logic/plan';
-import { berechnePunkte, planPunkte, stundenPunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
+import { berechnePunkte, planPunkte, viertel, stundenPunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
 import { V } from '../variant';
 import {
@@ -876,7 +876,7 @@ function ZeitKarte({ entry, ex, onStart, onStop, onAendern }: {
   const ganz = Math.floor(min);
   const sek = Math.floor((min - ganz) * 60);
   const proStunde = stundenPunkte(ex)!;
-  const punkte = Object.entries(proStunde).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round((v * Math.round(min)) / 60 * 2) / 2] as const);
+  const punkte = Object.entries(proStunde).filter(([, v]) => v > 0).map(([k, v]) => [k, viertel((v * Math.round(min)) / 60)] as const);
   return (
     <section className="card stack" style={{ gap: 12 }} aria-label="Session-Zeit">
       <div className="spread" style={{ alignItems: 'flex-end' }}>
@@ -1333,7 +1333,7 @@ function PunkteZeile({ art, plus, vorher }: { art: (typeof PUNKTE_ARTEN)[number]
       </div>
       <div className="spread small muted">
         <span style={{ fontWeight: 700, color: 'var(--ink)' }}>Level {info.level}{aufstieg && v >= plus ? ' – aufgestiegen!' : ''}</span>
-        <span>noch {fmtPunkte(Math.ceil(info.bisNaechstes * 2) / 2)} bis Level {info.level + 1}</span>
+        <span>noch {fmtPunkte(Math.ceil(info.bisNaechstes * 4) / 4)} bis Level {info.level + 1}</span>
       </div>
       <span className="bar"><span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[art], transition: 'none' }} /></span>
     </section>

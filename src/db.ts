@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Achievement, Exercise, ParamDef, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
+import type { Achievement, Exercise, Intensitaet, ParamDef, PainLog, Session, Settings, Stats, TestErgebnis, Unit, WeekStatus } from './types';
 import { V } from './variant';
 import { dayKey } from './logic/dates';
 
@@ -128,6 +128,20 @@ export async function ensureSeed(): Promise<void> {
 
 export async function getSettings(): Promise<Settings> {
   return withDefaults(await db.settings.get('main'));
+}
+
+/**
+ * Intensität sofort speichern. Früher gelöschte Übungen mit demselben Namen ziehen mit,
+ * weil alte Trainings noch auf sie verweisen.
+ */
+export async function setzeIntensitaet(id: string, intensitaet: Intensitaet): Promise<void> {
+  await db.transaction('rw', db.exercises, async () => {
+    const ex = await db.exercises.get(id);
+    if (!ex) return;
+    const name = ex.name.trim().toLowerCase();
+    const alte = (await db.exercises.toArray()).filter((e) => e.geloescht && e.name.trim().toLowerCase() === name);
+    for (const e of [ex, ...alte]) await db.exercises.update(e.id, { intensitaet, intensitaetGeaendert: true });
+  });
 }
 
 /** Eigene Übung löschen. Kommt sie im Verlauf vor, bleibt sie dafür unsichtbar erhalten. */

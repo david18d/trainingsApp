@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
-import { db, loescheUebung, newId } from '../db';
+import { db, loescheUebung, newId, setzeIntensitaet } from '../db';
 import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
@@ -10,7 +10,7 @@ import { KategorieKnoepfe, MESSARTEN } from '../components/UebungWahl';
 import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
-import { MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
+import { MESSART_NAME, type Exercise, type Intensitaet, type Kategorie, type Messart, type ParamDef } from '../types';
 import { V } from '../variant';
 
 export function ExercisesScreen() {
@@ -57,6 +57,13 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
     setDirty(true);
   };
 
+  // Bei vorhandenen Übungen gilt die Stufe sofort, ohne „Speichern“
+  const waehleIntensitaet = (intensitaet: Intensitaet) => {
+    if (!existing) return set({ intensitaet });
+    setForm({ ...form, intensitaet });
+    void setzeIntensitaet(form.id, intensitaet);
+  };
+
   const save = async () => {
     if (!form.name.trim()) return;
     const ids = (ps: ParamDef[] | undefined) => (ps ?? []).map((p) => p.id).sort().join(',');
@@ -86,7 +93,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <IntensitaetBalken wert={form.intensitaet} text />
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
-          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={(intensitaet) => set({ intensitaet })} />
+          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={waehleIntensitaet} />
           {fortschritt}
           <details className="card klapp">
             <summary>Übung anpassen</summary>
@@ -114,7 +121,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <span className="label">Wofür?</span>
             <KategorieKnoepfe value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
           </div>
-          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={(intensitaet) => set({ intensitaet })} />
+          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={waehleIntensitaet} />
           <details className="card klapp">
             <summary>Mehr einstellen</summary>
             <div className="stack" style={{ gap: 20, paddingTop: 14 }}>

@@ -39,10 +39,19 @@ describe('Punkte', () => {
     const saetze = (intensitaet: Exercise['intensitaet']) => berechnePunkte([e('g', 4)], [{ ...ex('g', 'finger'), intensitaet }]).finger;
     expect(([1, 2, 3, 4, 5] as const).map(saetze)).toEqual([2, 3, 4, 5, 6]);
   });
+  it('schon bei einem Satz macht jede Stufe einen Unterschied', () => {
+    const satz = (intensitaet: Exercise['intensitaet']) => berechnePunkte([e('g', 1)], [{ ...ex('g', 'finger'), intensitaet }]).finger;
+    expect(([1, 2, 3, 4, 5] as const).map(satz)).toEqual([0.5, 0.75, 1, 1.25, 1.5]);
+  });
+  it('eine fehlende Übung friert den Rest des Trainings nicht ein', () => {
+    const s = { punkte: { finger: 4 }, eintraege: [e('g', 2), e('weg', 2)] } as unknown as Session;
+    const mit = (intensitaet: Exercise['intensitaet']) => sessionPunkte(s, [{ ...ex('g', 'finger'), intensitaet }]).finger;
+    expect([mit(3), mit(2)]).toEqual([4, 3.5]);
+  });
   it('alte Trainings zählen mit den aktuellen Faktoren, bei fehlender Übung gilt der gespeicherte Wert', () => {
     const s = (id: string) => ({ punkte: { finger: 1 }, eintraege: [e(id, 4)] }) as unknown as Session;
     expect(sessionPunkte(s('g'), exercises).finger).toBe(4);
-    expect(sessionPunkte(s('weg'), exercises)).toEqual({ finger: 1 });
+    expect(sessionPunkte(s('weg'), exercises).finger).toBe(1);
   });
   it('Level-Schwellen', () => {
     expect([1, 2, 3, 4, 5].map(levelSchwelle)).toEqual([0, 25, 75, 150, 250]);
