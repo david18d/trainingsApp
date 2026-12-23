@@ -1,4 +1,4 @@
-import type { Gefuehl, ParamWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
+import type { ParamWert, SchmerzVeraenderung, SessionEintrag, Unit, UnitItem } from '../types';
 import { V } from '../variant';
 
 export interface DraftSet {
@@ -14,7 +14,6 @@ export interface DraftEntry {
   sets: DraftSet[];
   feedback?: SchmerzVeraenderung;
   schmerzWert?: number;
-  gefuehl?: Gefuehl;
   skipped?: boolean;
   /** Aus dem Training genommen */
   entfernt?: boolean;
@@ -35,7 +34,7 @@ export interface Draft {
   /** Zirkel: aktuelle Runde (Satz-Index), 0-basiert */
   round: number;
   mode: 'normal' | 'zirkel';
-  /** weiter = alles erledigt, nächste Übung wählen oder beenden */
+  /** feedback gibt es nur noch in Ständen aus älteren Versionen; weiter = alles erledigt, nächste Übung wählen oder beenden */
   phase: 'start' | 'sets' | 'feedback' | 'weiter' | 'abschluss' | 'summary';
   entries: Record<number, DraftEntry>;
   abschluss?: Record<string, boolean>;

@@ -6,7 +6,6 @@ export type Kategorie = string;
 /** 1 = sehr sanft … 5 = sehr anstrengend */
 export type Intensitaet = 1 | 2 | 3 | 4 | 5;
 export type Messart = 'wdh' | 'zeit' | 'gewicht_wdh' | 'gewicht_zeit' | 'routen';
-export type Gefuehl = 'leicht' | 'passt' | 'hart';
 export type AbschlussId = 'C1' | 'C2';
 export type SchmerzVeraenderung = 'besser' | 'gleich' | 'schlimmer';
 export type Ort = 'unterer_ruecken' | 'gesaess' | 'bein_links' | 'bein_rechts';
@@ -107,8 +106,6 @@ export interface SessionEintrag {
   schmerzWert?: number;
   /** Parameter, die einmal pro Übung gelten (z. B. Leistentiefe) */
   werte?: Record<string, ParamWert>;
-  /** Wie schwer es sich angefühlt hat (LOCKED) */
-  gefuehl?: Gefuehl;
   /** Dauer bei Übungen, die nach Zeit zählen */
   minuten?: number;
 }

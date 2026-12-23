@@ -12,7 +12,7 @@ import { berechnePunkte, planPunkte, stundenPunkte, fmtPunkte, gesamtPunkte, ses
 import { ABSCHLUSS } from '../seed';
 import { V } from '../variant';
 import {
-  type Exercise, type Gefuehl, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
+  type Exercise, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
 } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
@@ -102,7 +102,6 @@ export function fortsetzenDraft(s: Session, unit: Unit | undefined, units: Unit[
     entries[i] = {
       exerciseId: ex.id, sets: [...done, ...initialSets(items[i], ex, alt).slice(done.length)], werte: { ...(alt.werte ?? {}) },
       ...(alt.minuten !== undefined ? { minuten: alt.minuten } : {}),
-      ...(alt.gefuehl ? { gefuehl: alt.gefuehl } : {}),
       ...(alt.schmerzWert !== undefined ? { schmerzWert: alt.schmerzWert } : {}),
       ...(fertig ? { feedback: alt.schmerzVeraenderung ?? 'gleich' } : {})
     };
@@ -263,13 +262,12 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     return d;
   };
 
-  /** Übung abschließen: Gefühl antippen genügt, dann geht es direkt weiter. */
-  const abschliessen = (gefuehl: Gefuehl) => {
+  /** Übung abschließen und direkt zur nächsten. */
+  const abschliessen = () => {
     setSatzPause(null);
     update((d) => {
       const e = d.entries[d.current];
       uhrAnhalten(e);
-      e.gefuehl = gefuehl;
       e.feedback = 'gleich';
       return advance(d);
     });
@@ -355,7 +353,6 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
         schmerzWert: e.schmerzWert,
-        ...(e.gefuehl ? { gefuehl: e.gefuehl } : {}),
         ...(e.werte && Object.keys(e.werte).length ? { werte: e.werte } : {})
       });
     }
@@ -510,6 +507,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
   const zeitArt = ex.messart === 'zeit' || ex.messart === 'gewicht_zeit';
   const guided = !!variant.halteSekunden || (zeitArt && !!variant.jeSeite);
   const next = peekNext();
+  const alleSaetze = isRouten || doneCount === entry.sets.length;
   const hatZeit = isRouten && minutenVon(entry, Date.now()) >= 0.5;
 
   /** Satz abhaken und ggf. Satzpause starten */
@@ -530,8 +528,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       const e = d.entries[d.current];
       e.sets[d.round] = { ...e.sets[d.round], done: true };
       if (last) {
-        d.phase = 'feedback';
-        return d;
+        e.feedback = 'gleich';
+        d.phase = 'sets';
       }
       return advance(d);
     });
@@ -557,14 +555,14 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     }
   };
 
-  /** Heute auslassen; im Zirkel nach begonnenen Sätzen erst das Gefühl abfragen. */
+  /** Heute auslassen; im Zirkel nach begonnenen Sätzen: für heute fertig. */
   const skip = () => {
     setEntfernen(false);
     update((d) => {
-      if (doneCount > 0) return { ...d, phase: 'feedback' };
       const e = d.entries[d.current];
       uhrAnhalten(e);
-      e.skipped = true;
+      if (doneCount > 0) e.feedback = 'gleich';
+      else e.skipped = true;
       return advance(d);
     });
     window.scrollTo(0, 0);
@@ -605,7 +603,6 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         </span>
         <h1 style={{ marginTop: 8, fontSize: 32 }}>{ex.name}</h1>
         <p className="muted" style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{zielText(variant, ex)}</p>
-        <LetztesMal gefuehl={lastEntry(ex.id, sessions)?.gefuehl} />
         {ex.beschreibung && <details style={{ marginTop: 6 }}>
           <summary className="muted" style={{ fontSize: 15, cursor: 'pointer', minHeight: 32 }}>So geht’s</summary>
           <p style={{ fontSize: 15, lineHeight: 1.5, marginTop: 6 }}>{ex.beschreibung}</p>
@@ -711,8 +708,12 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       {(draft.phase === 'feedback' || !zirkel) && (
         <div className="unten-fest">
           {draft.phase === 'feedback' || doneCount > 0 || hatZeit ? (
-            <WieLiefs fertig={isRouten || doneCount === entry.sets.length} onWahl={abschliessen}
-              text={[!isRouten && doneCount < entry.sets.length ? `${doneCount} von ${entry.sets.length} Sätzen` : '', next ? `weiter: ${next}` : frei ? '' : 'danach ist das Training fertig'].filter(Boolean).join(' · ')} />
+            <div className="stack" style={{ gap: 6 }}>
+              {!alleSaetze && <span className="small muted" style={{ textAlign: 'center' }}>{doneCount} von {entry.sets.length} Sätzen gemacht</span>}
+              <button className={alleSaetze ? 'btn' : 'btn secondary'} style={{ minHeight: 56 }} onClick={abschliessen}>
+                <span className="kuerzen">{next ? `Weiter: ${next}` : frei ? 'Übung fertig' : 'Training abschließen'}</span>
+              </button>
+            </div>
           ) : entfernen ? (
             <div className="grid2">
               <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setEntfernen(false)}>Behalten</button>
@@ -900,20 +901,6 @@ function ZeitKarte({ entry, ex, onStart, onStop, onAendern }: {
   );
 }
 
-/** Ein Tap schließt die Übung ab: wie schwer war es? */
-function WieLiefs({ text, fertig, onWahl }: { text: string; fertig: boolean; onWahl: (g: Gefuehl) => void }) {
-  return (
-    <div className="stack" style={{ gap: 8 }} role="group" aria-label="Wie lief’s?">
-      <span className="small muted" style={{ textAlign: 'center' }}><b style={{ color: 'var(--ink)' }}>Wie lief’s?</b>{text ? ` ${text}` : ''}</span>
-      <div className="grid3" style={{ gap: 8 }}>
-        {([['leicht', 'Leicht'], ['passt', 'Passt'], ['hart', 'Hart']] as const).map(([k, label]) => (
-          <button key={k} className={fertig ? 'btn' : 'btn secondary'} style={{ padding: 0, minHeight: 56 }} onClick={() => onWahl(k)}>{label}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Werte, die einmal pro Übung gelten. Auswahlen sofort sichtbar, der Rest eingeklappt mit kurzer Zusammenfassung. */
 function EinmalWerte({ params, werte, onChange }: { params: ParamDef[]; werte: Record<string, ParamWert>; onChange: (id: string, v: ParamWert | undefined) => void }) {
   const auswahl = params.filter((p) => p.typ === 'auswahl');
@@ -966,12 +953,6 @@ function GradView({ entry, ex, onAdd, onRemoveLast }: { entry: DraftEntry; ex: E
       )}
     </section>
   );
-}
-
-function LetztesMal({ gefuehl }: { gefuehl: Gefuehl | undefined }) {
-  if (!gefuehl) return null;
-  const text = { leicht: 'Letztes Mal leicht – heute etwas mehr?', passt: 'Letztes Mal: passte gut.', hart: 'Letztes Mal hart – Last halten, sauber bleiben.' }[gefuehl];
-  return <p className="small" style={{ marginTop: 4, color: 'var(--orange-dark)', fontWeight: 600 }}>{text}</p>;
 }
 
 function PausedHint({ unit, exById }: { unit: Unit; exById: (id: string) => Exercise | undefined }) {
