@@ -7,6 +7,7 @@ import { CelebrationModal } from './components/ui';
 import type { Celebration } from './logic/engine';
 import { refresh } from './logic/engine';
 import { V } from './variant';
+import { appVerlassen, beiZurueck, istAndroidApp } from './native';
 import { loadDraft } from './screens/training-draft';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { KategorieScreen } from './screens/KategorieScreen';
@@ -74,9 +75,8 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
   const backHandler = useRef<(() => boolean) | null>(null);
   const lastRootBack = useRef(0);
   useEffect(() => {
-    history.replaceState({ backup: 'root' }, '');
-    history.pushState({ backup: 'guard' }, '');
-    const onPop = () => {
+    /** Gibt false zurück, wenn die App verlassen werden soll */
+    const zurueck = (): boolean => {
       const { tab: t, stackLen, queueLen } = live.current;
       let handled = true;
       if (queueLen > 0) setQueue((q) => q.slice(1));
@@ -88,7 +88,15 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
         lastRootBack.current = Date.now();
         setToastMsg('Zum Schließen nochmal zurück');
       }
-      if (handled) history.pushState({ backup: 'guard' }, '');
+      return handled;
+    };
+
+    if (istAndroidApp) return beiZurueck(() => { if (!zurueck()) appVerlassen(); });
+
+    history.replaceState({ backup: 'root' }, '');
+    history.pushState({ backup: 'guard' }, '');
+    const onPop = () => {
+      if (zurueck()) history.pushState({ backup: 'guard' }, '');
       else history.back();
     };
     window.addEventListener('popstate', onPop);

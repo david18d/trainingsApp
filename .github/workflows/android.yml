@@ -1,0 +1,58 @@
+name: Android-APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:android
+      - name: APK bauen
+        id: apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          # Ohne festen Schlüssel ließe sich die App später nicht aktualisieren:
+          # dann nur prüfen, ob sie baut, aber keine APK ablegen
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/locked.jks"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 fehlt, es wird keine APK abgelegt"
+          fi
+          cd android
+          ./gradlew assembleRelease
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/LOCKED.apk"
+            echo "fertig=ja" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.apk.outputs.fertig == 'ja'
+        with:
+          name: LOCKED-APK
+          path: ${{ runner.temp }}/LOCKED.apk
+          if-no-files-found: error

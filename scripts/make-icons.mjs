@@ -33,5 +33,23 @@ for (const app of APPS) {
     await page.close();
   }
 }
+
+// Launcher-Icons der Android-App
+const res = 'android/app/src/main/res';
+for (const [dichte, f] of [['mdpi', 1], ['hdpi', 1.5], ['xhdpi', 2], ['xxhdpi', 3], ['xxxhdpi', 4]]) {
+  for (const [name, dp, scale, rx, bg] of [
+    ['ic_launcher', 48, 1, 26, true],
+    ['ic_launcher_round', 48, 0.8, 56, true],
+    // Adaptives Icon: 108 dp, sichtbar sind nur die mittleren ~66 dp
+    ['ic_launcher_foreground', 108, 0.55, 0, false]
+  ]) {
+    const size = dp * f;
+    const page = await browser.newPage({ viewport: { width: size, height: size } });
+    const bild = svg({ ...APPS[0], bg: bg ? APPS[0].bg : 'none' }, scale, rx);
+    await page.setContent(`<html><body style="margin:0">${bild}</body></html>`);
+    writeFileSync(`${res}/mipmap-${dichte}/${name}.png`, await page.screenshot({ type: 'png', omitBackground: true }));
+    await page.close();
+  }
+}
 await browser.close();
 console.log('icons written');

@@ -21,3 +21,11 @@ Die Adresse `/trainingsApp/locked/` bitte nicht ändern: installierte Apps und i
 ## Veröffentlichen
 
 Jeder Push auf `main` baut die App und veröffentlicht sie über GitHub Actions (GitHub Pages).
+
+## Android-App
+
+LOCKED gibt es auch als Android-App (Capacitor, Ordner `android/`). Sie zeigt denselben Code, hat aber einen eigenen Speicher: Daten aus der Web-Version per „Sichern“ und „Sicherung wiederherstellen“ übernehmen.
+
+Jeder Push auf `main` baut die APK (Actions → „Android-APK“ → `LOCKED-APK`). Lokal: `npm run build:android`, dann in `android/` `./gradlew assembleDebug`.
+
+Signiert wird mit den Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`. Den Schlüssel gut aufbewahren: Ohne ihn sind keine Updates möglich.

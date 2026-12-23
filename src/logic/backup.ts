@@ -1,5 +1,6 @@
 import { ALL_TABLES, db } from '../db';
 import { dayKey } from './dates';
+import { istAndroidApp, teileDatei } from '../native';
 import { V } from '../variant';
 
 const FORMAT = V.dbName;
@@ -15,7 +16,9 @@ export async function createBackupFile(): Promise<File> {
 /** Öffnet das Teilen-Menü (iOS) oder lädt die Datei herunter. Gibt false zurück, wenn abgebrochen. */
 export async function shareBackup(): Promise<boolean> {
   const file = await createBackupFile();
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (istAndroidApp) {
+    if (!(await teileDatei(file, `${V.name} – Sicherung`))) return false;
+  } else if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: `${V.name} – Sicherung` });
     } catch (e) {

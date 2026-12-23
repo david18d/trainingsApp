@@ -14,7 +14,9 @@ const app = {
   statusBar: 'black'
 } as const;
 
-export default defineConfig(() => {
+// `vite build --mode android` baut dieselbe App für die Android-Hülle (ohne Service Worker).
+export default defineConfig(({ mode }) => {
+  const android = mode === 'android';
 
   const html: Plugin = {
     name: 'app-html',
@@ -23,12 +25,13 @@ export default defineConfig(() => {
   };
 
   return {
-    base: app.base,
-    build: { outDir: app.outDir, emptyOutDir: true },
+    base: android ? '/' : app.base,
+    build: { outDir: android ? 'dist-android' : app.outDir, emptyOutDir: true },
     plugins: [
       react(),
       html,
       VitePWA({
+        disable: android,
         registerType: 'autoUpdate',
         includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
         manifest: {

@@ -10,6 +10,7 @@ import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/p
 import { fingerWarnung, istFingerHart, neuesItem, zielText } from '../logic/plan';
 import { berechnePunkte, planPunkte, viertel, stundenPunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
+import { bildschirmAnlassen, istAndroidApp } from '../native';
 import { V } from '../variant';
 import {
   type Exercise, type ParamDef, type ParamWert, type Punkte, type Session, type SessionEintrag, type Settings, type Unit, type UnitItem
@@ -216,6 +217,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
 
   // Bildschirm während des Trainings anlassen
   useEffect(() => {
+    if (istAndroidApp) return bildschirmAnlassen();
     let lock: WakeLockSentinel | null = null;
     navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {});
     return () => {

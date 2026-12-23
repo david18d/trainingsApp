@@ -19,6 +19,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 - `src/logic/`: Regeln ohne Oberfläche (Punkte, Level, Wochen, Serie, Zeitfenster).
 - `src/variants/locked/`: Inhalte von LOCKED (Übungen, Trainings, Tests, Erfolge, Punkte-Faktoren).
 - `src/db.ts`: Datenbank, Vorlagen anlegen und aktualisieren.
+- `src/native.ts`: Unterschiede der Android-App (Capacitor, `android/`): Zurück-Taste, Teilen, Bildschirm anlassen.
 - `src/styles.css`: Farben als CSS-Variablen, LOCKED-Stil unter `:root[data-app='locked']`.
 
 ## Punkte
@@ -33,6 +34,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 ## Nicht kaputt machen
 
 - Adresse `/trainingsApp/locked/`, `dbName` und `speicher` nicht ändern, sonst sind die Daten installierter Apps weg.
+- Android: `appId`, Adresse der WebView (`https://localhost`) und Signaturschlüssel nicht ändern, sonst gehen Updates oder Daten verloren.
 - IDs von Übungen, Trainings und Tests nicht ändern, der Verlauf verweist darauf.
 - Neue Datenfelder optional halten. Ändert sich das Schema, eine neue Dexie-Version in `src/db.ts` anlegen, vorhandene nie umschreiben.
 - Neue Tabellen in `ALL_TABLES` eintragen, sonst fehlen sie in der Sicherung.
