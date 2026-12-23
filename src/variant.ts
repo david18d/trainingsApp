@@ -2,7 +2,7 @@
 // (BackUp liegt jetzt im Repository david18d/backup).
 import type { AchievementDef } from './logic/achievements';
 import type { SeedExercise } from './seed';
-import type { Kategorie, Unit } from './types';
+import type { Exercise, Kategorie, Unit } from './types';
 import { LOCKED } from './variants/locked';
 
 export interface PunkteArtDef {
@@ -54,6 +54,8 @@ export interface Variant {
   /** Erfassung bei Messart „routen“ */
   routen: { param: 'schmerz' | 'grad'; einzahl: string; mehrzahl: string; knopf: string; skala?: (exName: string) => string[] };
   tests: TestDef[];
+  /** Punkte pro erledigtem Satz (fehlt es: 1) */
+  satzPunkte?: (ex: Exercise | undefined) => number;
   geraet: string;
 }
 

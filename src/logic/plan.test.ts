@@ -31,8 +31,10 @@ describe('Punkte', () => {
   const ex = (id: string, kategorie: Exercise['kategorie']) => ({ id, kategorie }) as Exercise;
   const exercises = [ex('g', 'finger'), ex('b', 'zug'), ex('x', 'finger+zug')];
   const e = (exerciseId: string, n: number) => ({ exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})) });
-  it('1 Punkt pro Satz, zwei Kategorien halb/halb', () => {
-    expect(berechnePunkte([e('g', 4), e('b', 3), e('x', 4)], exercises)).toEqual({ finger: 6, zug: 5, wand: 0, core: 0, anta: 0, mobility: 0 });
+  it('Punkte pro Satz nach Stufe, zwei Kategorien halb/halb, halbe Punkte', () => {
+    // unbekannte Übungen ohne Intensität: softe Stufe (≈ 0,31 Punkte pro Satz)
+    // g: 4 × 0,31 ≈ 1 · b: 3 × 0,31 ≈ 1 · x: 4 × 0,31 = 1,24 → je 0,5 Finger und Zug
+    expect(berechnePunkte([e('g', 4), e('b', 3), e('x', 4)], exercises)).toEqual({ finger: 1.5, zug: 1.5, wand: 0, core: 0, anta: 0, mobility: 0 });
   });
   it('gespeicherte Punkte haben Vorrang', () => {
     const s = { punkte: { gesundheit: 1, bouldern: 2 }, eintraege: [e('g', 4)] } as unknown as Session;

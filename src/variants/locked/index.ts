@@ -3,6 +3,9 @@ import { einheiten, serie, type AchievementDef } from '../../logic/achievements'
 import { levelInfo } from '../../logic/levels';
 import { LOCKED_EXERCISES } from './exercises';
 import { LOCKED_UNITS } from './units';
+import { satzPunkteTabelle } from './satzpunkte';
+
+export const SATZPUNKTE = satzPunkteTabelle(LOCKED_EXERCISES, LOCKED_UNITS);
 
 export const FB_GRADE = ['5', '5+', '6A', '6A+', '6B', '6B+', '6C', '6C+', '7A', '7A+', '7B', '7B+', '7C', '7C+', '8A', '8A+', '8B', '8B+', '8C', '8C+', '9A'];
 export const FR_GRADE = ['6a', '6a+', '6b', '6b+', '6c', '6c+', '7a', '7a+', '7b', '7b+', '7c', '7c+', '8a', '8a+', '8b', '8b+', '8c', '8c+', '9a', '9a+'];
@@ -119,7 +122,7 @@ export const LOCKED: Variant = {
     return Object.fromEntries(t.map((x) => [x, 1 / t.length]));
   },
   kategorieName: (k) => teile(k).map((t) => NAME[t]).join(' + ') || k,
-  kategorieWahl: { art: 'mehrfach', hinweis: '1 Punkt pro Satz, Boulder- und Routen-Sessions 8 Punkte pro Stunde. Bei zwei Kategorien je die Hälfte.' },
+  kategorieWahl: { art: 'mehrfach', hinweis: 'Punkte nach Aufwand: 1 Stunde hartes Training ≈ 15 Punkte, softes ≈ 8. Bei zwei Kategorien je die Hälfte.' },
   kategorieFilter: ARTEN.map((a) => ({ wert: a.id, name: a.name, passt: (k: string) => teile(k).includes(a.id) })),
   standardKategorie: 'finger',
   exercises: LOCKED_EXERCISES,
@@ -135,5 +138,6 @@ export const LOCKED: Variant = {
   schmerz: false,
   routen: { param: 'grad', einzahl: 'Boulder/Route', mehrzahl: 'Boulder/Routen', knopf: 'Eintragen', skala: (n) => (/route/i.test(n) ? FR_GRADE : FB_GRADE) },
   tests: LOCKED_TESTS,
+  satzPunkte: SATZPUNKTE.fuer,
   geraet: 'Handy'
 };

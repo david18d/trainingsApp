@@ -1,4 +1,4 @@
-// Punkte: 1 Punkt pro erledigtem Satz, je nach Kategorie der Übung.
+// Punkte pro erledigtem Satz (LOCKED: je Übung nach Aufwand, siehe variants/locked/satzpunkte.ts), je nach Kategorie der Übung.
 // Boulder- und Routen-Sessions (Messart „routen“) zählen nach Zeit: 8 Punkte pro Stunde,
 // einzelne Übungen können eigene Stundenwerte haben (z. B. Board).
 // für die Punkte-Arten der App (BackUp: Gesundheit/Bouldern, LOCKED: Finger, Zug, …).
@@ -51,9 +51,9 @@ export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punk
   if (proStunde && e.minuten !== undefined) {
     return Object.fromEntries(Object.entries(proStunde).map(([k, v]) => [k, halb((v * e.minuten!) / 60)]));
   }
-  const n = e.saetze.length;
+  const n = e.saetze.length * (V.satzPunkte ? V.satzPunkte(ex) : 1);
   const a = anteil(ex?.kategorie);
-  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v * n]));
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, V.satzPunkte ? halb(v * n) : v * n]));
 }
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
