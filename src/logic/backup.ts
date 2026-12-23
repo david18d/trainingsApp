@@ -13,7 +13,18 @@ export async function createBackupFile(): Promise<File> {
   return new File([JSON.stringify(payload)], name, { type: 'application/json' });
 }
 
-/** Öffnet das Teilen-Menü (iOS) oder lädt die Datei herunter. Gibt false zurück, wenn abgebrochen. */
+function herunterladen(file: File): void {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Öffnet das Teilen-Menü oder lädt die Datei herunter. Gibt false zurück, wenn abgebrochen. */
 export async function shareBackup(): Promise<boolean> {
   const file = await createBackupFile();
   if (istAndroidApp) {
@@ -23,17 +34,11 @@ export async function shareBackup(): Promise<boolean> {
       await navigator.share({ files: [file], title: `${V.name} – Sicherung` });
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return false;
-      throw e;
+      // Chrome auf Android lehnt das Teilen von JSON-Dateien ab, obwohl canShare zustimmt
+      herunterladen(file);
     }
   } else {
-    const url = URL.createObjectURL(file);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    herunterladen(file);
   }
   await db.settings.update('main', { letztesBackup: new Date().toISOString() });
   return true;

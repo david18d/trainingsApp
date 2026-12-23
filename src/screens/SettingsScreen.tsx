@@ -8,6 +8,7 @@ import type { Settings } from '../types';
 import { formatLong, dayKey } from '../logic/dates';
 import { readBackup, restoreBackup, RestoreError, shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
+import { istAndroidApp } from '../native';
 import { V } from '../variant';
 
 const START_TEXT = {
@@ -118,7 +119,7 @@ export function SettingsScreen() {
         </div>
         <div className="card liste">
           {row('Ans Sichern erinnern', 'Nach so vielen Tagen', settings.backupErinnerungTage, (v) => set({ backupErinnerungTage: v }), 7, 90)}
-          <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => pickFile(e.target.files?.[0])} />
+          <input ref={fileRef} type="file" accept={istAndroidApp ? undefined : '.json,application/json'} style={{ display: 'none' }} onChange={(e) => pickFile(e.target.files?.[0])} />
           <button className="zeile" onClick={() => fileRef.current?.click()}><span className="grow titel">Sicherung wiederherstellen</span><Icon name="chevron" size={16} /></button>
           <button className="zeile" onClick={() => setReset(1)}><span className="grow titel" style={{ color: 'var(--alarm)' }}>App zurücksetzen</span><Icon name="chevron" size={16} /></button>
         </div>
