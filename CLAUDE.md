@@ -22,6 +22,17 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 - `src/native.ts`: Unterschiede der Android-App (Capacitor, `android/`): Zurück-Taste, Teilen, Bildschirm anlassen.
 - `src/styles.css`: Farben als CSS-Variablen, LOCKED-Stil unter `:root[data-app='locked']`.
 
+## Android-App
+
+- Web und Android entstehen aus demselben Code. Ein Push auf `main` aktualisiert beides: die Web-Version sofort, die APK nach ein paar Minuten.
+- Neueste APK: https://github.com/david18d/trainingsApp/releases/download/android/LOCKED.apk. Nach Änderungen warten, bis der Lauf „Android-APK“ grün ist, die APK von dort laden und auf Wunsch in den Chat schicken. Nicht selbst signieren.
+- Installiert wird von Hand über die alte Version, die Daten bleiben dabei erhalten.
+- Web und App haben getrennte Daten. Umzug nur über „Sichern“ und „Sicherung wiederherstellen“.
+- Der Schlüssel liegt in den Actions-Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD` (nicht Codespaces). Das Repo ist öffentlich: Schlüssel und Passwort nie committen. Fehlen die Secrets, ist der Lauf trotzdem grün, legt aber keine APK ab.
+- Die APK-Version kommt aus der Laufnummer von `android.yml`. Datei nicht umbenennen, sonst beginnt sie wieder bei 1 und Updates werden abgelehnt.
+- Browser-Funktionen fehlen in der App teilweise (Teilen, Herunterladen, Bildschirm anlassen). Solche Dinge in `src/native.ts` lösen und in beiden Versionen prüfen.
+- Chrome auf Android kann JSON-Dateien nicht teilen, deshalb lädt `backup.ts` sie dann herunter.
+
 ## Punkte
 
 - Ein Satz = 1 Punkt × Faktor der Intensität: 1 → 0,5 · 2 → 0,75 · 3 → 1 · 4 → 1,25 · 5 → 1,5 (`satzpunkte.ts`).
