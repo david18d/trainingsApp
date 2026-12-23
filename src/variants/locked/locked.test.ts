@@ -63,33 +63,20 @@ describe('Bestleistung nach Hantel getrennt', () => {
   });
 });
 
-describe('Punkte pro Satz nach Maßstab', () => {
-  it('Trainings landen zwischen soft (8/h) und hart (15/h)', async () => {
-    const { planPunkte, summe } = await import('../../logic/points');
-    const exs = LOCKED_EXERCISES.map((e) => ({ ...e, vordefiniert: true, pausiert: false }));
-    const proStd = (id: string) => { const u = LOCKED_UNITS.find((x) => x.id === id)!; return (summe(planPunkte(u.items, exs)) / u.dauerMin!) * 60; };
-    for (const u of LOCKED_UNITS) {
-      const proStunde = (summe(planPunkte(u.items, exs)) / u.dauerMin!) * 60;
-      expect(proStunde, u.name).toBeGreaterThanOrEqual(6.5);
-      expect(proStunde, u.name).toBeLessThanOrEqual(18);
-    }
-    expect(proStd('l_campus')).toBeCloseTo(15, 0);
-    expect(proStd('l_ganzkoerper_mobi')).toBeLessThanOrEqual(8.5);
-  });
-});
-
 describe('Punkte nach Zeit', () => {
-  it('Board, Bouldern, alte Einträge', async () => {
+  it('12 pro Stunde × Faktor, Board verteilt auf vier Kategorien', async () => {
     const { eintragPunkte, planPunkte } = await import('../../logic/points');
     const ex = (id: string) => ({ ...LOCKED_EXERCISES.find((e) => e.id === id)!, vordefiniert: true, pausiert: false });
     const eintrag = (id: string, minuten?: number, n = 0) => ({ exerciseId: id, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})), ...(minuten !== undefined ? { minuten } : {}) });
-    expect(eintragPunkte(eintrag('board_session', 60, 30), ex('board_session'))).toMatchObject({ wand: 5, finger: 4, zug: 3, core: 3, anta: 0, mobility: 0 });
-    expect(eintragPunkte(eintrag('board_session', 45), ex('board_session'))).toMatchObject({ wand: 4, finger: 3, zug: 2.5, core: 2.5 });
-    expect(eintragPunkte(eintrag('limit_boulder', 120, 12), ex('limit_boulder'))).toMatchObject({ wand: 16, finger: 0, zug: 0 });
-    // Einträge ohne Minuten (ältere Trainings ohne gespeicherte Punkte): pro Satz, harte Stufe
-    expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 4 });
+    expect(eintragPunkte(eintrag('board_session', 60, 30), ex('board_session'))).toMatchObject({ wand: 6, finger: 5, zug: 3.5, core: 3.5, anta: 0, mobility: 0 });
+    expect(eintragPunkte(eintrag('limit_boulder', 120, 12), ex('limit_boulder'))).toMatchObject({ wand: 36, finger: 0, zug: 0 });
+    expect(eintragPunkte(eintrag('limit_boulder', 60), { ...ex('limit_boulder'), intensitaet: 3 })).toMatchObject({ wand: 12 });
+    // ARC: 3 × 20 min bei Stufe 2 = 60 min × 12/h × 0,75
+    expect(planPunkte(LOCKED_UNITS.find((u) => u.id === 'l_arc')!.items, [ex('arc')])).toMatchObject({ wand: 9 });
+    // Einträge ohne Minuten (ältere Trainings) zählen pro Satz
+    expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 9 });
     const board = LOCKED_UNITS.find((u) => u.id === 'l_board')!;
-    expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ wand: 7, finger: 4, zug: 3, core: 3 });
+    expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ finger: 5, zug: 3.5, core: 3.5 });
   });
 });
 

@@ -86,12 +86,12 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <IntensitaetBalken wert={form.intensitaet} text />
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
+          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={(intensitaet) => set({ intensitaet })} />
           {fortschritt}
           <details className="card klapp">
             <summary>Übung anpassen</summary>
             <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
               <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-              <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
               <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
             </div>
           </details>
@@ -114,10 +114,10 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
             <span className="label">Wofür?</span>
             <KategorieKnoepfe value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
           </div>
+          <IntensitaetWahl value={form.intensitaet ?? 3} nachZeit={!!form.punkteProStunde || form.messart === 'routen'} onChange={(intensitaet) => set({ intensitaet })} />
           <details className="card klapp">
             <summary>Mehr einstellen</summary>
             <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
-              <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
               <div className="field">
                 <label htmlFor="ex-desc">Anleitung</label>
                 <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />

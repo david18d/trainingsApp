@@ -71,7 +71,6 @@ export function KategorieScreen({ art }: { art: string }) {
       </section>
 
       <section className="card stack">
-        <h2>Punkte pro Woche</h2>
         <PunkteDiagramm sessions={sessions} exercises={exercises} art={art} />
       </section>
 

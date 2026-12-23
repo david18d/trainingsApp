@@ -60,7 +60,6 @@ function TrainingsVerlauf({ sessions, weeks, units, exercises }: { sessions: Ses
   return (
     <>
       <section className="card stack">
-        <h2>Punkte pro Woche</h2>
         <PunkteDiagramm sessions={sessions} exercises={exercises} />
         <PunkteLegende />
       </section>

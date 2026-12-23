@@ -1,6 +1,5 @@
-// Punkte pro erledigtem Satz (LOCKED: je Übung nach Aufwand, siehe variants/locked/satzpunkte.ts), je nach Kategorie der Übung.
-// Boulder- und Routen-Sessions (Messart „routen“) zählen nach Zeit: 8 Punkte pro Stunde,
-// einzelne Übungen können eigene Stundenwerte haben (z. B. Board).
+// Punkte: 1 pro erledigtem Satz × Faktor der Übung (Intensität 1–5, siehe variants/locked/satzpunkte.ts).
+// Boulder-, Routen- und Board-Sessions zählen nach Zeit: Punkte pro Stunde × Faktor.
 // für die Punkte-Arten der App (BackUp: Gesundheit/Bouldern, LOCKED: Finger, Zug, …).
 import type { Exercise, Kategorie, Punkte, Session, SessionEintrag, UnitItem } from '../types';
 import { V, type PunkteArtDef } from '../variant';
@@ -33,13 +32,13 @@ export function summe(p: Punkte): number {
   return PUNKTE_ARTEN.reduce((s, a) => s + (p[a] ?? 0), 0);
 }
 
-/** Punkte pro Stunde bei Übungen, die nach Zeit zählen; sonst null. */
-export const PUNKTE_PRO_STUNDE = 8;
+/** Punkte pro Stunde bei Übungen, die nach Zeit zählen; sonst null. `punkteProStunde` legt nur die Verteilung fest. */
 export function stundenPunkte(ex: Exercise | undefined): Punkte | null {
-  if (!ex) return null;
-  if (ex.punkteProStunde) return { ...NULL_PUNKTE, ...ex.punkteProStunde };
-  if (ex.messart !== 'routen') return null;
-  return Object.fromEntries(Object.entries(anteil(ex.kategorie)).map(([k, v]) => [k, v * PUNKTE_PRO_STUNDE]));
+  if (!ex || (!ex.punkteProStunde && ex.messart !== 'routen')) return null;
+  const verteilung = ex.punkteProStunde ? { ...NULL_PUNKTE, ...ex.punkteProStunde } : anteil(ex.kategorie);
+  const proStunde = V.stundenBasis * V.punkteFaktor(ex);
+  const gesamt = summe(verteilung) || 1;
+  return Object.fromEntries(Object.entries(verteilung).map(([k, v]) => [k, (v / gesamt) * proStunde]));
 }
 
 /** Auf halbe Punkte gerundet */
@@ -51,9 +50,10 @@ export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punk
   if (proStunde && e.minuten !== undefined) {
     return Object.fromEntries(Object.entries(proStunde).map(([k, v]) => [k, halb((v * e.minuten!) / 60)]));
   }
-  const n = e.saetze.length * (V.satzPunkte ? V.satzPunkte(ex) : 1);
+  // Lange Sätze (z. B. 20 min ARC) zählen wie Zeit, jeder Satz aber mindestens 1
+  const n = e.saetze.reduce((sum, s) => sum + Math.max(1, ((s.sekunden ?? 0) / 3600) * V.stundenBasis), 0) * V.punkteFaktor(ex);
   const a = anteil(ex?.kategorie);
-  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, V.satzPunkte ? halb(v * n) : v * n]));
+  return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, halb(v * n)]));
 }
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
@@ -63,14 +63,18 @@ export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[
 /** Punkte, die ein Training bringt, wenn alles wie geplant gemacht wird. */
 export function planPunkte(items: UnitItem[], exercises: Exercise[]): Punkte {
   return berechnePunkte(items.map((i) => ({
-    exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})),
+    exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => (i.zielSekunden ? { sekunden: i.zielSekunden } : {})),
     ...(i.zielMinuten !== undefined ? { minuten: i.zielMinuten } : {})
   })), exercises);
 }
 
-/** Gespeicherte Punkte, für ältere Trainings nachberechnet. */
+/**
+ * Immer mit den aktuellen Faktoren gerechnet, damit alte und neue Trainings vergleichbar bleiben.
+ * Fehlt eine Übung, gelten die beim Speichern festgehaltenen Punkte.
+ */
 export function sessionPunkte(s: Session, exercises: Exercise[]): Punkte {
-  return s.punkte ?? berechnePunkte(s.eintraege, exercises);
+  const vollstaendig = s.eintraege.every((e) => exercises.some((x) => x.id === e.exerciseId));
+  return s.punkte && !vollstaendig ? s.punkte : berechnePunkte(s.eintraege, exercises);
 }
 
 export function gesamtPunkte(sessions: Session[], exercises: Exercise[]): Punkte {

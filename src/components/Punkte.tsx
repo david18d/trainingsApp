@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Icon } from './Icon';
 import type { Exercise, Kategorie, Punkte, Session } from '../types';
-import { addDays, dayKey, formatShort } from '../logic/dates';
-import { bewegeFenster, maxWochen, MIN_WOCHEN, type Fenster } from '../logic/zeitfenster';
-import { anteil, fmtPunkte, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, punkteVerlauf, summe, type PunkteArt } from '../logic/points';
+import { dayKey, formatShort } from '../logic/dates';
+import { sessionDay } from '../logic/rules';
+import { balkenIm, bewegeFenster, einheitVon, maxTage, MIN_TAGE, naechsteStufe, type Fenster } from '../logic/zeitfenster';
+import { add, anteil, fmtPunkte, NULL_PUNKTE, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, sessionPunkte, summe, type PunkteArt } from '../logic/points';
 
 /** Kleine Chips „+4 Gesundheit“ */
 export function PunkteChips({ punkte, plus = true }: { punkte: Punkte; plus?: boolean }) {
@@ -18,20 +19,20 @@ export function PunkteChips({ punkte, plus = true }: { punkte: Punkte; plus?: bo
   );
 }
 
-/** Maße des Balkendiagramms (viewBox); der Zoom rechnet damit Fingerpositionen in Wochen um. */
+/** Maße des Balkendiagramms (viewBox); der Zoom rechnet damit Fingerpositionen in Tage um. */
 const W = 340, PAD_L = 28, PAD_R = 6;
 
-/** Gestapelte Balken: Punkte pro Woche. */
-export function PunkteBalken({ daten }: { daten: { label: string; punkte: Punkte }[] }) {
+/** Gestapelte Balken je Zeitraum. */
+export function PunkteBalken({ daten, titel = 'Punkte pro Woche' }: { daten: { label: string; punkte: Punkte }[]; titel?: string }) {
   const H = 170, padL = PAD_L, padB = 24, padT = 10;
   const max = Math.max(10, ...daten.map((d) => summe(d.punkte)));
   const nice = Math.ceil(max / 10) * 10;
   const bw = (W - padL - PAD_R) / daten.length;
-  // Nur so viele Beschriftungen, wie nebeneinander passen; die neueste Woche ist immer dabei
+  // Nur so viele Beschriftungen, wie nebeneinander passen; der neueste Balken ist immer dabei
   const schritt = Math.ceil(36 / bw);
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / nice);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Punkte pro Woche">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={titel}>
       {[0, 0.5, 1].map((f) => (
         <g key={f}>
           <line x1={padL} x2={W} y1={y(nice * f)} y2={y(nice * f)} style={{ stroke: 'var(--line)' }} strokeWidth={1} />
@@ -61,20 +62,29 @@ export function PunkteBalken({ daten }: { daten: { label: string; punkte: Punkte
   );
 }
 
-/** Punkte pro Woche mit einstellbarem Zeitraum: zwei Finger oder −/+ zoomen, seitlich wischen verschiebt. */
+const MEHRZAHL = { Tag: 'Tage', Woche: 'Wochen', Monat: 'Monate' } as const;
+
+/**
+ * Punkte pro Tag, Woche oder Monat, je nach Zoom: zwei Finger oder −/+ zoomen, seitlich wischen verschiebt.
+ */
 export function PunkteDiagramm({ sessions, exercises, art }: { sessions: Session[]; exercises: Exercise[]; art?: PunkteArt }) {
   const today = dayKey();
-  const [fenster, setFenster] = useState<Fenster>({ wochen: 12, versatz: 0 });
-  const max = useMemo(() => maxWochen(sessions, today), [sessions, today]);
-  const alle = useMemo(() => punkteVerlauf(sessions, exercises, today, max), [sessions, exercises, today, max]);
+  const [fenster, setFenster] = useState<Fenster>({ tage: 84, versatz: 0 });
+  const max = useMemo(() => maxTage(sessions, today), [sessions, today]);
+  const proTraining = useMemo(() => sessions.map((s) => ({ tag: sessionDay(s), punkte: sessionPunkte(s, exercises) })), [sessions, exercises]);
   const flaeche = useRef<HTMLDivElement>(null);
   const finger = useRef(new Map<number, { x: number; y: number }>());
   const start = useRef<{ fenster: Fenster; mitte: number; abstand: number } | null>(null);
 
-  const { wochen, versatz } = fenster;
-  const sichtbar = alle.slice(max - versatz - wochen, max - versatz);
-  const von = sichtbar[0].woche;
-  const bis = addDays(sichtbar[sichtbar.length - 1].woche, 6);
+  const einheit = einheitVon(fenster.tage);
+  const titel = `Punkte pro ${einheit}`;
+  const balken = balkenIm(fenster, today);
+  const daten = balken.map((b) => {
+    const p = proTraining.filter((t) => t.tag >= b.von && t.tag <= b.bis).reduce((sum, t) => add(sum, t.punkte), NULL_PUNKTE);
+    return { label: b.label, punkte: art ? { [art]: p[art] ?? 0 } : p };
+  });
+  const von = balken[0].von;
+  const bis = balken[balken.length - 1].bis;
   const mitJahr = (d: string) => (von.slice(0, 4) === bis.slice(0, 4) ? formatShort(d) : `${formatShort(d)}${d.slice(2, 4)}`);
 
   /** Mitte der Finger als Anteil der Diagrammbreite (0 = links) und ihr Abstand. */
@@ -102,23 +112,30 @@ export function PunkteDiagramm({ sessions, exercises, art }: { sessions: Session
   const hoch = (e: PointerEvent<HTMLDivElement>) => {
     if (finger.current.delete(e.pointerId)) neuStart();
   };
-  // Knöpfe halten den rechten Rand fest, damit die neuesten Wochen sichtbar bleiben
-  const zoom = (faktor: number) => setFenster((f) => bewegeFenster(f, faktor, 1, 1, max));
+  // Knöpfe halten den rechten Rand fest, damit die neuesten Trainings sichtbar bleiben
+  const zoom = (laenger: boolean) => setFenster((f) => naechsteStufe(f, laenger, max));
+  const knopf = (laenger: boolean, aus: boolean) => (
+    <button className="icon-btn" aria-label={laenger ? 'Längeren Zeitraum zeigen' : 'Kürzeren Zeitraum zeigen'} disabled={aus}
+      style={{ background: 'var(--track)', opacity: aus ? 0.4 : 1 }} onClick={() => zoom(laenger)}><Icon name={laenger ? 'minus' : 'plus'} size={20} /></button>
+  );
 
   return (
-    <div className="stack" style={{ gap: 8 }}>
+    <>
       <div className="spread">
-        <span className="small muted" aria-live="polite">{mitJahr(von)} – {mitJahr(bis)} · {wochen} Wochen</span>
+        <div className="stack" style={{ gap: 2 }}>
+          <h2>{titel}</h2>
+          <span className="small muted" aria-live="polite">{mitJahr(von)} – {mitJahr(bis)} · {balken.length} {MEHRZAHL[einheit]}</span>
+        </div>
         <div className="row" style={{ gap: 6 }}>
-          <button className="icon-btn" aria-label="Längeren Zeitraum zeigen" disabled={wochen >= max} style={{ background: 'var(--track)', opacity: wochen >= max ? 0.4 : 1 }} onClick={() => zoom(1.5)}><Icon name="minus" size={20} /></button>
-          <button className="icon-btn" aria-label="Kürzeren Zeitraum zeigen" disabled={wochen <= MIN_WOCHEN} style={{ background: 'var(--track)', opacity: wochen <= MIN_WOCHEN ? 0.4 : 1 }} onClick={() => zoom(1 / 1.5)}><Icon name="plus" size={20} /></button>
+          {knopf(true, fenster.tage >= max)}
+          {knopf(false, fenster.tage <= MIN_TAGE)}
         </div>
       </div>
       <div ref={flaeche} style={{ touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', cursor: 'grab' }}
         onPointerDown={runter} onPointerMove={bewegt} onPointerUp={hoch} onPointerCancel={hoch}>
-        <PunkteBalken daten={sichtbar.map((w) => ({ label: formatShort(w.woche), punkte: art ? { [art]: w.punkte[art] ?? 0 } : w.punkte }))} />
+        <PunkteBalken daten={daten} titel={titel} />
       </div>
-    </div>
+    </>
   );
 }
 
