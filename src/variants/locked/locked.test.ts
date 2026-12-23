@@ -102,3 +102,34 @@ describe('Bestwerte mit halben Kilos', () => {
     expect(entryScore(e(27.5, { wdh: 1 }), 'gewicht_wdh')).toBeGreaterThan(entryScore(e(27, { wdh: 12 }), 'gewicht_wdh'));
   });
 });
+
+describe('Frei zusammenstellen', () => {
+  const exs = LOCKED_EXERCISES.map((e) => ({ ...e, vordefiniert: true, pausiert: false }));
+  const units = LOCKED_UNITS.map((u) => ({ ...u, vordefiniert: true }));
+  const ex = (id: string) => exs.find((e) => e.id === id)!;
+  it('neue Übung übernimmt Pausen aus dem Katalog und Satzzahl von zuletzt', async () => {
+    const { neuesItem } = await import('../../logic/plan');
+    const last = { exerciseId: 'max_hang_20', schmerzVeraenderung: 'gleich' as const, saetze: [{}, {}, {}, {}] };
+    const item = neuesItem(ex('max_hang_20'), units, last);
+    expect(item.saetze).toBe(4);
+    expect(item.satzPauseSekunden).toBeGreaterThanOrEqual(150);
+    expect(neuesItem(ex('board_session'), units)).toMatchObject({ saetze: 0, zielMinuten: 60 });
+    expect(neuesItem({ ...ex('dips'), id: 'eigen', messart: 'zeit' }, units)).toMatchObject({ saetze: 3, zielSekunden: 20 });
+  });
+  it('häufige Übungen: oft und kürzlich zuerst, pausierte nie', async () => {
+    const { haeufigeUebungen } = await import('../../logic/plan');
+    const jetzt = new Date('2026-12-23T12:00:00Z').getTime();
+    const s = (tage: number, ...ids: string[]) => ({ id: `s${tage}`, datum: new Date(jetzt - tage * 86400000).toISOString(), unitId: 'x', dauer: 1, eintraege: ids.map((exerciseId) => ({ exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: [{}] })) });
+    const liste = haeufigeUebungen(exs.map((e) => (e.id === 'dips' ? { ...e, pausiert: true } : e)), [s(1, 'board_session', 'dips'), s(3, 'board_session', 'max_hang_20'), s(90, 'plank')], jetzt);
+    expect(liste.map((e) => e.id)).toEqual(['board_session', 'max_hang_20', 'plank']);
+  });
+  it('harte Finger-Übungen zählen für die 48-h-Pause auch im freien Training', async () => {
+    const { fingerWarnung, istFingerHart } = await import('../../logic/plan');
+    expect(istFingerHart(ex('max_hang_20'))).toBe(true);
+    expect(istFingerHart(ex('board_session'))).toBe(false);
+    for (const u of units.filter((x) => x.fingerEinheit)) expect(u.items.some((i) => istFingerHart(exs.find((e) => e.id === i.exerciseId))), u.name).toBe(true);
+    const jetzt = new Date('2026-12-23T12:00:00Z');
+    const frei = { id: 'a', datum: '2026-12-22T12:00:00Z', unitId: 'frei', dauer: 1, eintraege: [], finger: true };
+    expect(fingerWarnung(units, [frei], jetzt).text).toContain('24 h');
+  });
+});

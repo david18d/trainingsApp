@@ -118,8 +118,10 @@ export interface Session {
   /** ISO-Zeitpunkt des Abschlusses */
   datum: string;
   unitId: string;
-  /** Name des Trainings, falls es inzwischen gelöscht wurde */
+  /** Name des Trainings, falls es inzwischen gelöscht wurde oder ein freies war */
   unitName?: string;
+  /** Enthielt harte Finger-Übungen (für den Hinweis auf 48 h Pause) */
+  finger?: boolean;
   eintraege: SessionEintrag[];
   /** Sekunden */
   dauer: number;

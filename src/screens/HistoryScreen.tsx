@@ -6,8 +6,8 @@ import { Icon } from '../components/Icon';
 import { Segmente } from '../components/ui';
 import type { Exercise, Session, Unit, WeekStatus } from '../types';
 import { useApp } from '../app-context';
-import { fortsetzenDraft } from './TrainingScreen';
-import { clearDraft, loadDraft, saveDraft } from './training-draft';
+import { fortsetzenDraft, wiederholenDraft } from './TrainingScreen';
+import { clearDraft, FREI, loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatMinuten, formatShort, weekStart } from '../logic/dates';
 import { sessionDay } from '../logic/rules';
 import { fmtPunkte, punkteVerlauf, sessionPunkte, summe, wochenPunkte } from '../logic/points';
@@ -138,12 +138,17 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
   const laufend = loadDraft();
   const anderesOffen = !!laufend && laufend.sessionId !== s.id;
   const [loeschen, setLoeschen] = useState(false);
+  const oeffnen = () => { onClose(); app.push({ name: 'training', unitId: unit?.id ?? FREI }); };
   const weiter = () => {
-    if (!unit) return;
-    saveDraft(laufend && laufend.sessionId === s.id ? laufend : fortsetzenDraft(s, unit, exercises, sessions));
-    onClose();
-    app.push({ name: 'training', unitId: unit.id });
+    saveDraft(laufend && laufend.sessionId === s.id ? laufend : fortsetzenDraft(s, unit, units, exercises, sessions));
+    oeffnen();
   };
+  const nochmal = () => {
+    saveDraft(wiederholenDraft(s, unit, units, exercises, sessions));
+    oeffnen();
+  };
+  // Heute: vermutlich zu früh beendet. Sonst: dasselbe noch einmal.
+  const heute = sessionDay(s) === dayKey();
   return (
     <div className="celebrate-backdrop" onClick={onClose}>
       <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none', textAlign: 'left', alignItems: 'stretch', maxHeight: '85dvh', overflowY: 'auto' }}>
@@ -164,12 +169,9 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
             );
           })}
         </div>
-        {unit && anderesOffen && <p className="notice warn small">Du hast noch ein anderes Training offen. Das wird dabei verworfen.</p>}
-        {unit ? (
-          <button className="btn" onClick={weiter}>Weitertrainieren</button>
-        ) : (
-          <p className="muted small">Dieses Training gibt es nicht mehr, deshalb kannst du hier nicht weitermachen.</p>
-        )}
+        {anderesOffen && <p className="notice warn small">Du hast noch ein anderes Training offen. Das wird dabei verworfen.</p>}
+        <button className="btn" onClick={heute ? weiter : nochmal}>{heute ? 'Weitertrainieren' : 'Nochmal machen'}</button>
+        <button className="btn secondary" onClick={heute ? nochmal : weiter}>{heute ? 'Nochmal machen' : 'Weitertrainieren'}</button>
         {loeschen ? (
           <div className="stack" style={{ gap: 8 }}>
             <p className="notice warn small">Dieses Training mit allen Sätzen und Punkten löschen?</p>

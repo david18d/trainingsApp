@@ -11,7 +11,7 @@ import { fingerWarnung } from '../logic/plan';
 import { formatTestWert, testVerlauf } from '../logic/tests';
 import { fmtPunkte, gesamtPunkte, levelInfo, planPunkte, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_NAME, punkteVerlauf, sessionPunkte, summe, wochenPunkte } from '../logic/points';
 import { V } from '../variant';
-import { clearDraft, offenerDraft } from './training-draft';
+import { clearDraft, freiesTraining, FREI, offenerDraft } from './training-draft';
 import { Sparkline } from './TestsScreen';
 
 /** Start: immer zuerst das nächste (oder offene) Training. Wie viel danach kommt, legt die Ansicht fest. */
@@ -38,7 +38,7 @@ export function LockedStartScreen() {
   const next = nextUnit(units, sessions);
   const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
   const draft = offenerDraft();
-  const offen = draft ? units.find((u) => u.id === draft.unitId) : undefined;
+  const offen = draft ? (draft.unitId === FREI ? freiesTraining() : units.find((u) => u.id === draft.unitId)) : undefined;
   const backupDue = settings.letztesBackup
     ? daysBetween(dayKey(new Date(settings.letztesBackup)), today) >= settings.backupErinnerungTage
     : sessions.length > 0 && daysBetween(settings.startDatum, today) >= settings.backupErinnerungTage;
@@ -57,6 +57,12 @@ export function LockedStartScreen() {
         <span className="wordmark">LOCKED</span>
       </div>
       <span className="lv-pill" aria-label={`Gesamtlevel ${level}`}>LV {level}</span>
+    </div>
+  );
+  const auswahl = (
+    <div className="grid2">
+      <button className="btn small secondary" style={{ width: '100%', padding: 0 }} onClick={() => app.push({ name: 'training', unitId: FREI })}>Freies Training</button>
+      <button className="btn small secondary" style={{ width: '100%', padding: 0 }} onClick={() => app.setTab('einheiten')}>Alle Trainings</button>
     </div>
   );
   const offenKarte = offen && (
@@ -78,7 +84,7 @@ export function LockedStartScreen() {
         <section className="card stack">
           <h2 className="gross">Wähl deine Favoriten</h2>
           <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier Trainings mit dem Stern. Die App schlägt sie dir dann abwechselnd vor.</p>
-          <button className="btn" onClick={() => app.setTab('einheiten')}>Zu den Trainings</button>
+          {auswahl}
         </section>
   );
   const backupHinweis = backupDue && (
@@ -101,6 +107,7 @@ export function LockedStartScreen() {
               {punkte && <PunkteChips punkte={punkte} />}
               {finger && <p className="small muted" style={{ lineHeight: 1.45 }}>{finger}</p>}
               <button className="btn" style={{ minHeight: 64, marginTop: 6 }} onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s</button>
+              {auswahl}
             </section>
           ) : wahlKarte)}
         </div>
@@ -132,7 +139,7 @@ export function LockedStartScreen() {
           <h2 className="gross">{next.name}</h2>
           {finger && <p className="small muted" style={{ lineHeight: 1.45 }}>{finger}</p>}
           <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s</button>
-          <button className="btn ghost" style={{ marginBottom: -10 }} onClick={() => app.setTab('einheiten')}>Anderes Training</button>
+          {auswahl}
         </section>
       ) : wahlKarte)}
 

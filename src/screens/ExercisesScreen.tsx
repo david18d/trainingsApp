@@ -6,11 +6,12 @@ import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
 import { KategorieText } from '../components/Punkte';
+import { KategorieKnoepfe, MESSARTEN } from '../components/UebungWahl';
 import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
-import { kategorieTeile, V } from '../variant';
+import { V } from '../variant';
 
 export function ExercisesScreen() {
   const app = useApp();
@@ -38,7 +39,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   useEffect(() => {
     if (existing === undefined || form) return;
-    const base = existing ?? { id: newId(), name: '', kategorie: V.standardKategorie, intensitaet: 3 as const, messart: 'wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
+    const base = existing ?? { id: newId(), name: '', kategorie: '', intensitaet: 3 as const, messart: 'gewicht_wdh' as const, beschreibung: '', vordefiniert: false, pausiert: false };
     setForm({ ...base, parameter: paramsOf(base) });
   }, [existing, form]);
 
@@ -99,37 +100,37 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
         <>
           <div className="field">
             <label htmlFor="ex-name">Name</label>
-            <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Katze-Kuh" />
+            <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Maschinenrudern" />
           </div>
-          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
           <div className="field">
-            <span className="label">Was wird hauptsächlich gezählt?</span>
-            <div className="stack" style={{ gap: 6 }}>
-              {(['wdh', 'zeit', 'gewicht_wdh', ...(V.id === 'locked' ? ['gewicht_zeit'] : []), 'routen'] as Messart[]).map((m) => (
-                <button key={m} className="chip" aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
+            <span className="label">Was zählst du?</span>
+            <div className="grid2" style={{ gap: 6 }}>
+              {MESSARTEN.map((m) => (
+                <button key={m} className="chip" style={{ fontSize: 13, padding: '0 4px' }} aria-pressed={form.messart === m} onClick={() => set({ messart: m, parameter: paramsOf({ messart: m, parameter: form.parameter }) })}>{MESSART_NAME[m]}</button>
               ))}
             </div>
           </div>
           <div className="field">
-            <label htmlFor="ex-desc">Anleitung</label>
-            <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
+            <span className="label">Wofür?</span>
+            <KategorieKnoepfe value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
           </div>
-        </>
-      )}
-
-      {!readOnly && (
-        <>
           <details className="card klapp">
-            <summary>Was trägst du ein?</summary>
-            <div style={{ paddingTop: 14 }}><ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} /></div>
+            <summary>Mehr einstellen</summary>
+            <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
+              <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+              <div className="field">
+                <label htmlFor="ex-desc">Anleitung</label>
+                <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
+              </div>
+              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+            </div>
           </details>
           {fortschritt}
         </>
       )}
 
       {(!readOnly || dirty) && (
-        <button className="btn" disabled={!form.name.trim()} onClick={save}>Speichern</button>
+        <button className="btn" disabled={!form.name.trim() || !form.kategorie} onClick={save}>Speichern</button>
       )}
 
       {id && (
@@ -226,40 +227,10 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
 }
 
 function KategorieWahl({ value, onChange }: { value: Kategorie; onChange: (k: Kategorie) => void }) {
-  const w = V.kategorieWahl;
-  if (w.art === 'optionen') {
-    return (
-      <div className="field">
-        <span className="label">Punkte für</span>
-        <div className="grid3" style={{ gap: 6 }}>
-          {w.optionen.map((o) => (
-            <button key={o.wert} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 52, lineHeight: 1.2 }} aria-pressed={value === o.wert} onClick={() => onChange(o.wert)}>
-              {o.name}
-            </button>
-          ))}
-        </div>
-        <span className="small muted">{w.hinweis}</span>
-      </div>
-    );
-  }
-  // Bis zu zwei Punkte-Arten; die zuletzt gewählte verdrängt die älteste
-  const teile = kategorieTeile(value);
-  const toggle = (id: string) => {
-    let next = teile.includes(id) ? teile.filter((t) => t !== id) : [...teile, id].slice(-2);
-    if (next.length === 0) next = [id];
-    onChange(V.punkteArten.map((a) => a.id).filter((a) => next.includes(a)).join('+'));
-  };
   return (
     <div className="field">
       <span className="label">Punkte für (bis zu zwei)</span>
-      <div className="grid3" style={{ gap: 6 }}>
-        {V.punkteArten.map((a) => (
-          <button key={a.id} className="chip" style={{ fontSize: 13, padding: '0 6px', minHeight: 48, lineHeight: 1.2 }} aria-pressed={teile.includes(a.id)} onClick={() => toggle(a.id)}>
-            {a.name}
-          </button>
-        ))}
-      </div>
-      <span className="small muted">{w.hinweis}</span>
+      <KategorieKnoepfe value={value} onChange={(k) => k && onChange(k)} />
     </div>
   );
 }

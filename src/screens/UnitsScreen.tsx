@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, loescheTraining } from '../db';
-import { zielText } from '../logic/plan';
+import { neuesItem, zielText } from '../logic/plan';
 import { planPunkte } from '../logic/points';
-import { ExerciseList } from '../components/ExerciseList';
+import { UebungWahl } from '../components/UebungWahl';
 import { PunkteChips } from '../components/Punkte';
 import { UebungenListe } from '../components/UebungenListe';
 import { IntensitaetBalken } from '../components/Intensitaet';
@@ -144,11 +144,11 @@ function Katalog({ karten, units, exercises, copy, createEmpty }: { karten: bool
 
 export function UnitEditScreen({ unitId }: { unitId: string }) {
   const app = useApp();
-  const data = useLiveQuery(async () => ({ unit: await db.units.get(unitId), exercises: await db.exercises.toArray() }), [unitId]);
+  const data = useLiveQuery(async () => ({ unit: await db.units.get(unitId), units: await db.units.toArray(), exercises: await db.exercises.toArray(), sessions: await db.sessions.orderBy('datum').toArray() }), [unitId]);
   const [adding, setAdding] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (!data) return <div className="screen" />;
-  const { unit, exercises } = data;
+  const { unit, units, exercises, sessions } = data;
   if (!unit) return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Dieses Training gibt es nicht mehr.</p></div>;
   if (unit.vordefiniert) {
     return <div className="screen"><ScreenHeader onBack={app.pop} /><p>Vorlagen können nicht bearbeitet werden. Kopiere sie, um sie anzupassen.</p></div>;
@@ -165,12 +165,8 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
     setItems(items);
   };
   const add = (ex: Exercise) => {
-    const item: UnitItem = { exerciseId: ex.id, saetze: ex.messart === 'routen' ? 0 : 3 };
-    if (ex.messart === 'zeit') item.zielSekunden = 20;
-    if (ex.messart === 'wdh') item.zielWdh = 10;
-    if (ex.messart === 'gewicht_wdh') { item.zielWdh = 10; item.zielGewicht = 5; }
-    if (ex.messart === 'gewicht_zeit') { item.zielSekunden = 10; item.zielGewicht = 0; }
-    setItems([...unit.items, item]);
+    const last = [...sessions].reverse().flatMap((x) => x.eintraege).find((e) => e.exerciseId === ex.id && e.saetze.length > 0);
+    setItems([...unit.items, neuesItem(ex, units, last)]);
     setAdding(false);
   };
 
@@ -216,10 +212,9 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
       </div>
 
       {adding ? (
-        <section className="card stack">
-          <div className="spread"><h3>Übung hinzufügen</h3><button className="icon-btn" style={{ background: 'var(--cream)' }} aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
-          <ExerciseList exercises={exercises.filter((e) => !e.geloescht)} onPick={add} icon="plus" />
-          <button className="btn ghost" onClick={() => app.push({ name: 'exerciseEdit' })}>Eigene Übung anlegen</button>
+        <section className="stack">
+          <div className="spread"><h2>Übung hinzufügen</h2><button className="icon-btn" aria-label="Schließen" onClick={() => setAdding(false)}><Icon name="close" size={18} /></button></div>
+          <UebungWahl exercises={exercises} sessions={sessions} ohne={unit.items.map((i) => i.exerciseId)} onPick={add} />
         </section>
       ) : (
         <button className="btn secondary" onClick={() => setAdding(true)}><Icon name="plus" size={20} /> Übung hinzufügen</button>

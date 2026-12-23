@@ -10,12 +10,16 @@ const FILTER = [{ wert: 'alle', name: 'Alle', passt: () => true }, ...V.kategori
 const norm = (s: string) => s.toLocaleLowerCase('de-DE').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 /** Durchsuchbare Übungsliste mit Kategorie-Filter. */
-export function ExerciseList({ exercises, onPick, icon = 'chevron', hint, pausierteZuerst = false }: {
+export function ExerciseList({ exercises, onPick, icon = 'chevron', hint, pausierteZuerst = false, haeufige = [], onNeu }: {
   exercises: Exercise[];
   onPick: (e: Exercise) => void;
   icon?: string;
   hint?: (e: Exercise) => string;
   pausierteZuerst?: boolean;
+  /** Abschnitt ganz oben, solange nicht gesucht oder gefiltert wird */
+  haeufige?: Exercise[];
+  /** Neue Übung mit dem gesuchten Namen anlegen */
+  onNeu?: (name: string, kategorie: string) => void;
 }) {
   const [q, setQ] = useState('');
   const [k, setK] = useState('alle');
@@ -31,6 +35,20 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint, pausie
     .filter((e) => stufen.length === 0 || stufen.includes(e.intensitaet ?? 3))
     .filter((e) => words.every((w) => norm(`${e.name} ${e.beschreibung}`).includes(w)))
     .sort((a, b) => imNamen(b) - imNamen(a) || (pausierteZuerst ? Number(b.pausiert) - Number(a.pausiert) : 0) || a.name.localeCompare(b.name, 'de'));
+
+  const zeile = (e: Exercise) => (
+    <button key={e.id} className="zeile" style={{ opacity: e.pausiert ? 0.6 : 1 }} onClick={() => onPick(e)}>
+      <span className="grow">
+        <span className="titel">{e.name}</span>
+        <span className="row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
+          <KategorieText kategorie={e.kategorie} />
+          <IntensitaetBalken wert={e.intensitaet} />
+          {hint?.(e) && <span className="small muted">{hint(e)}</span>}
+        </span>
+      </span>
+      <Icon name={icon} size={16} />
+    </button>
+  );
 
   return (
     <div className="stack" style={{ gap: 12 }}>
@@ -54,23 +72,17 @@ export function ExerciseList({ exercises, onPick, icon = 'chevron', hint, pausie
       <div className="row chip-scroll" style={{ gap: 6 }}>
         {FILTER.map((f) => <button key={f.wert} className="chip klein" aria-pressed={k === f.wert} onClick={() => setK(f.wert)}>{f.name}</button>)}
       </div>
-      {list.length > 0 ? (
-        <div className="card liste">
-          {list.map((e) => (
-            <button key={e.id} className="zeile" style={{ opacity: e.pausiert ? 0.6 : 1 }} onClick={() => onPick(e)}>
-              <span className="grow">
-                <span className="titel">{e.name}</span>
-                <span className="row" style={{ gap: 10, flexWrap: 'wrap', marginTop: 2 }}>
-                  <KategorieText kategorie={e.kategorie} />
-                  <IntensitaetBalken wert={e.intensitaet} />
-                  {hint?.(e) && <span className="small muted">{hint(e)}</span>}
-                </span>
-              </span>
-              <Icon name={icon} size={16} />
-            </button>
-          ))}
-        </div>
-      ) : <p className="muted">Keine Übung gefunden.</p>}
+      {onNeu && q.trim() && !exercises.some((e) => norm(e.name) === norm(q.trim())) && (
+        <button className="btn small secondary" style={{ width: '100%' }} onClick={() => onNeu(q.trim(), k === 'alle' ? '' : k)}><Icon name="plus" size={18} /> „{q.trim()}“ neu anlegen</button>
+      )}
+      {haeufige.length > 0 && !q.trim() && k === 'alle' && stufen.length === 0 && (
+        <>
+          <span className="eyebrow">Machst du oft</span>
+          <div className="card liste">{haeufige.map(zeile)}</div>
+          <span className="eyebrow" style={{ marginTop: 6 }}>Alle Übungen</span>
+        </>
+      )}
+      {list.length > 0 ? <div className="card liste">{list.map(zeile)}</div> : <p className="muted">Keine Übung gefunden.</p>}
     </div>
   );
 }
