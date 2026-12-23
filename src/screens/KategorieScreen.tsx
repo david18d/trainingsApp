@@ -4,9 +4,9 @@ import { useApp } from '../app-context';
 import { db } from '../db';
 import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ui';
-import { PunkteBalken } from '../components/Punkte';
-import { dayKey, formatShort, weekStart } from '../logic/dates';
-import { planPunkte, fmtPunkte, gesamtPunkte, levelInfo, punkteVerlauf, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
+import { PunkteDiagramm } from '../components/Punkte';
+import { dayKey, weekStart } from '../logic/dates';
+import { planPunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
 import { GRUPPEN } from '../variants/locked/units';
 import { V } from '../variant';
@@ -37,7 +37,6 @@ export function KategorieScreen({ art }: { art: string }) {
   const gesamt = gesamtPunkte(sessions, exercises)[art] ?? 0;
   const woche = wochenPunkte(sessions, exercises, weekStart(today))[art] ?? 0;
   const info = levelInfo(gesamt);
-  const verlauf = punkteVerlauf(sessions, exercises, today, 12).map((w) => ({ label: formatShort(w.woche), punkte: { [art]: w.punkte[art] ?? 0 } }));
 
   const passendeTests = V.tests.filter((t) => t.kategorie === art).map((def) => ({ def, verlauf: testVerlauf(def, tests) }));
 
@@ -73,7 +72,7 @@ export function KategorieScreen({ art }: { art: string }) {
 
       <section className="card stack">
         <h2>Punkte pro Woche</h2>
-        <PunkteBalken daten={verlauf} />
+        <PunkteDiagramm sessions={sessions} exercises={exercises} art={art} />
       </section>
 
       {passendeTests.length > 0 && (

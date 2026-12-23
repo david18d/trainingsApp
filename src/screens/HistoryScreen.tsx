@@ -10,8 +10,8 @@ import { fortsetzenDraft, wiederholenDraft } from './TrainingScreen';
 import { clearDraft, FREI, loadDraft, saveDraft } from './training-draft';
 import { addDays, dayKey, formatMinuten, formatShort, weekStart } from '../logic/dates';
 import { sessionDay } from '../logic/rules';
-import { fmtPunkte, punkteVerlauf, sessionPunkte, summe, wochenPunkte } from '../logic/points';
-import { PunkteBalken, PunkteChips, PunkteLegende } from '../components/Punkte';
+import { fmtPunkte, sessionPunkte, summe, wochenPunkte } from '../logic/points';
+import { PunkteDiagramm, PunkteChips, PunkteLegende } from '../components/Punkte';
 import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { TestsListe } from './TestsScreen';
 import { ErfolgeListe } from './AchievementsScreen';
@@ -61,7 +61,7 @@ function TrainingsVerlauf({ sessions, weeks, units, exercises }: { sessions: Ses
     <>
       <section className="card stack">
         <h2>Punkte pro Woche</h2>
-        <PunkteBalken daten={punkteVerlauf(sessions, exercises, today, 12).map((w) => ({ label: formatShort(w.woche), punkte: w.punkte }))} />
+        <PunkteDiagramm sessions={sessions} exercises={exercises} />
         <PunkteLegende />
       </section>
 

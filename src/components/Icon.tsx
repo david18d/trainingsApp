@@ -22,6 +22,7 @@ const PATHS: Record<string, string> = {
   pause: 'M9 6v12M15 6v12',
   play: 'M7 5l12 7-12 7z',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
   equal: 'M5 9h14M5 15h14',
