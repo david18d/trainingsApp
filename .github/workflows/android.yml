@@ -56,3 +56,25 @@ jobs:
           name: LOCKED-APK
           path: ${{ runner.temp }}/LOCKED.apk
           if-no-files-found: error
+    outputs:
+      fertig: ${{ steps.apk.outputs.fertig }}
+
+  # Legt die neueste APK unter einer festen Adresse ab
+  release:
+    needs: apk
+    if: needs.apk.outputs.fertig == 'ja' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITEL: LOCKED für Android 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: LOCKED-APK
+      - run: |
+          gh release view android > /dev/null 2>&1 || gh release create android --target "$GITHUB_SHA" --title "$TITEL" --notes "Immer die neueste Version."
+          gh release upload android LOCKED.apk --clobber
+          gh release edit android --title "$TITEL" --latest

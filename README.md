@@ -26,6 +26,8 @@ Jeder Push auf `main` baut die App und veröffentlicht sie über GitHub Actions 
 
 LOCKED gibt es auch als Android-App (Capacitor, Ordner `android/`). Sie zeigt denselben Code, hat aber einen eigenen Speicher: Daten aus der Web-Version per „Sichern“ und „Sicherung wiederherstellen“ übernehmen.
 
-Jeder Push auf `main` baut die APK (Actions → „Android-APK“ → `LOCKED-APK`). Lokal: `npm run build:android`, dann in `android/` `./gradlew assembleDebug`.
+Neueste Version: https://github.com/david18d/trainingsApp/releases/download/android/LOCKED.apk
+
+Jeder Push auf `main` baut die APK und ersetzt die Datei unter dieser Adresse. Lokal: `npm run build:android`, dann in `android/` `./gradlew assembleDebug`.
 
 Signiert wird mit den Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD`. Den Schlüssel gut aufbewahren: Ohne ihn sind keine Updates möglich.
