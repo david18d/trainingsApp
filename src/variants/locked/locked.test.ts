@@ -92,3 +92,13 @@ describe('Punkte nach Zeit', () => {
     expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ wand: 7, finger: 4, zug: 3, core: 3 });
   });
 });
+
+describe('Bestwerte mit halben Kilos', () => {
+  it('Gewicht und Wiederholungen bleiben lesbar', () => {
+    const e = (gewicht: number, rest: object) => ({ exerciseId: 'x', schmerzVeraenderung: 'gleich' as const, saetze: [{ gewicht, ...rest }] });
+    expect(formatScore(entryScore(e(27.5, { wdh: 3 }), 'gewicht_wdh'), 'gewicht_wdh')).toBe('27,5 kg × 3');
+    expect(formatScore(entryScore(e(-2.5, { sekunden: 10 }), 'gewicht_zeit'), 'gewicht_zeit')).toBe('−2,5 kg × 10 s');
+    expect(formatScore(entryScore(e(1.25, { sekunden: 7 }), 'gewicht_zeit'), 'gewicht_zeit')).toBe('+1,25 kg × 7 s');
+    expect(entryScore(e(27.5, { wdh: 1 }), 'gewicht_wdh')).toBeGreaterThan(entryScore(e(27, { wdh: 12 }), 'gewicht_wdh'));
+  });
+});

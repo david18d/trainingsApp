@@ -66,3 +66,9 @@ export function saveDraft(d: Draft): void {
 export function clearDraft(): void {
   localStorage.removeItem(KEY);
 }
+
+/** Begonnenes, noch nicht abgeschlossenes Training. */
+export function offenerDraft(): Draft | null {
+  const d = loadDraft();
+  return d && d.phase !== 'start' && d.phase !== 'summary' ? d : null;
+}

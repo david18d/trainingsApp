@@ -4,7 +4,7 @@ import { useApp } from '../app-context';
 import { db, newId, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { IntensitaetBalken } from '../components/Intensitaet';
-import { NumField, PainSlider, Ring } from '../components/ui';
+import { NumField, PainSlider, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, zielText } from '../logic/plan';
@@ -16,7 +16,7 @@ import {
 } from '../types';
 import { formatDuration } from '../logic/dates';
 import { saveSession, type SaveResult } from '../logic/engine';
-import { clearDraft, loadDraft, saveDraft, type Draft, type DraftEntry, type DraftSet } from './training-draft';
+import { clearDraft, loadDraft, offenerDraft, saveDraft, type Draft, type DraftEntry, type DraftSet } from './training-draft';
 
 function lastEntry(exerciseId: string, sessions: Session[]): SessionEintrag | undefined {
   return [...sessions]
@@ -136,7 +136,7 @@ function nextZirkel(d: Draft, active: number[]): { i: number; r: number } | null
 }
 
 function hasDone(d: Draft): boolean {
-  return Object.values(d.entries).some((e) => !e.skipped && e.sets.some((s) => s.done));
+  return Object.values(d.entries).some((e) => !e.skipped && (e.sets.some((s) => s.done) || minutenVon(e, Date.now()) >= 0.5));
 }
 
 function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: Unit }) {
@@ -268,7 +268,8 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
       datum: draft.datum ?? new Date().toISOString(),
       unitId: unit.id,
       eintraege,
-      dauer: (draft.dauerVorher ?? 0) + Math.round((Date.now() - draft.startedAt) / 1000),
+      // Nachgetragene Session-Zeit kann länger sein als die gemessene
+      dauer: Math.max((draft.dauerVorher ?? 0) + Math.round((Date.now() - draft.startedAt) / 1000), 60 * eintraege.reduce((sum, e) => sum + (e.minuten ?? 0), 0)),
       modus: draft.mode,
       ...(unit.abschluss ? { abschlussErledigt: abschlussSchritte.length > 0 && abschlussSchritte.every((s) => draft.abschluss?.[s.id]) } : {})
     };
@@ -666,6 +667,8 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
   const [mode, setMode] = useState<Draft['mode']>('normal');
   const [offen, setOffen] = useState<number | null>(null);
   const finger = unit.fingerEinheit ? fingerWarnung(units, sessions).text : null;
+  const offenId = offenerDraft()?.unitId;
+  const anderes = offenId && offenId !== unit.id ? units.find((u) => u.id === offenId) : undefined;
 
   return (
     <div className="screen">
@@ -673,17 +676,15 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
         <button className="icon-btn" aria-label="Zurück" onClick={app.pop}>
           <Icon name="back" size={20} stroke={2.5} />
         </button>
-        <span className="small muted" style={{ fontWeight: 600 }}>Training</span>
+        <span className="small muted" style={{ fontWeight: 600 }}>{unit.dauerMin ? `ca. ${unit.dauerMin} min` : 'Training'}</span>
       </div>
-      <div>
-        <h1 style={{ fontSize: 30 }}>{unit.name}</h1>
-        {unit.dauerMin && <p className="muted" style={{ fontSize: 16, marginTop: 4 }}>ca. {unit.dauerMin} Min.</p>}
-      </div>
+      <h1>{unit.name}</h1>
 
       <>
           <PunkteVorschau punkte={planPunkte(unit.items.filter((_, i) => activeIdx.includes(i)), unit.items.map((it) => exById(it.exerciseId)).filter((e): e is Exercise => !!e))} />
           {unit.hinweis && <p className="notice peach">{unit.hinweis}</p>}
           {finger && <p className="notice warn" role="status">{finger}</p>}
+          {anderes && <p className="notice warn" role="status">„{anderes.name}“ ist noch offen und wird verworfen, wenn du hier startest.</p>}
 
           <section className="card stack" style={{ gap: 12 }}>
             {unit.items.map((v, i) => {
@@ -708,30 +709,18 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
             })}
           </section>
 
-          <details className="card" style={{ padding: '12px 16px' }}>
-            <summary style={{ fontWeight: 700, cursor: 'pointer', minHeight: 32 }}>Grundregeln</summary>
+          <details className="card klapp">
+            <summary>Grundregeln</summary>
             <ul className="stack" style={{ gap: 8, paddingLeft: 18, marginTop: 8, fontSize: 15, lineHeight: 1.45 }}>
               {[...V.grundregeln, ...(V.regelAbsteigen && !unit.items.some((i) => exById(i.exerciseId)?.messart === 'routen') ? [V.regelAbsteigen] : [])].map((r) => <li key={r}>{r}</li>)}
             </ul>
           </details>
 
           {!unit.keinZirkel && (
-            <section className="stack" style={{ gap: 8 }}>
-              <span className="label">Wie möchtest du trainieren?</span>
-              <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                {([['normal', 'Normal', 'Übung für Übung'], ['zirkel', 'Zirkel', 'Runde für Runde']] as const).map(([k, label, sub]) => (
-                  <button key={k} className="chip" aria-pressed={mode === k} onClick={() => setMode(k)}
-                    style={{ height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                    <span style={{ fontWeight: 700 }}>{label}</span>
-                    <span style={{ fontSize: 13, opacity: 0.8 }}>{sub}</span>
-                  </button>
-                ))}
-              </div>
-              {mode === 'zirkel' && <p className="small muted">Je ein Satz jeder Übung, dann die nächste Runde.</p>}
-            </section>
+            <Segmente label="Ablauf" wert={mode} onChange={setMode} optionen={[{ id: 'normal', name: 'Übung für Übung' }, { id: 'zirkel', name: 'Als Zirkel' }]} />
           )}
 
-          <div className="stack" style={{ marginTop: 'auto' }}>
+          <div className="stack unten-fest">
             {activeIdx.length === 0 && <p className="small muted">Alle Übungen dieses Trainings sind gerade pausiert.</p>}
             <button className="btn" disabled={activeIdx.length === 0} onClick={() => onStart(unit.keinZirkel ? 'normal' : mode)}>Los geht’s</button>
           </div>

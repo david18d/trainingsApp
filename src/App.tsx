@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext, type AppApi, type Route, type Tab } from './app-context';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db';
 import { Icon } from './components/Icon';
 import { CelebrationModal } from './components/ui';
 import type { Celebration } from './logic/engine';
@@ -12,19 +14,16 @@ import { PainScreen, PainDiaryScreen } from './screens/PainScreen';
 import { UnitsScreen, UnitEditScreen } from './screens/UnitsScreen';
 import { ExercisesScreen, ExerciseEditScreen } from './screens/ExercisesScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
-import { AchievementsScreen } from './screens/AchievementsScreen';
-import { MoreScreen } from './screens/MoreScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { LockedStartScreen } from './screens/LockedStartScreen';
-import { TestsScreen, TestEditScreen } from './screens/TestsScreen';
+import { TestEditScreen } from './screens/TestsScreen';
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'start', label: 'Start', icon: 'home' },
   { id: 'einheiten', label: 'Trainings', icon: 'list' },
-  ...(V.tests.length ? [{ id: 'tests' as Tab, label: 'Tests', icon: 'gauge' }] : []),
+  { id: 'uebungen', label: 'Übungen', icon: 'dumbbell' },
   { id: 'verlauf', label: 'Verlauf', icon: 'chart' },
-  { id: 'erfolge', label: 'Erfolge', icon: 'trophy' },
-  ...(V.tests.length ? [] : [{ id: 'mehr' as Tab, label: 'Mehr', icon: 'more' }])
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'settings' }
 ];
 
 const VIEW_KEY = `${V.speicher}-ansicht`;
@@ -32,7 +31,8 @@ const VIEW_KEY = `${V.speicher}-ansicht`;
 function loadView(): { tab: Tab; stack: Route[] } | null {
   try {
     const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null');
-    return v && typeof v.tab === 'string' && Array.isArray(v.stack) ? v : null;
+    // Reiter und Seiten aus älteren Versionen (Tests, Erfolge, Mehr …) gibt es nicht mehr
+    return v && TABS.some((t) => t.id === v.tab) && Array.isArray(v.stack) && !v.stack.some((r: { name: string }) => ['exercises', 'settings', 'mehr'].includes(r.name)) ? v : null;
   } catch {
     return null;
   }
@@ -114,22 +114,25 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
     setBackHandler: (fn) => { backHandler.current = fn; }
   }), [tab, setTab]);
 
+  // Reiter erst zeigen, wenn die Reihenfolge bekannt ist (sonst springen sie beim Start)
+  const startMitte = useLiveQuery(async () => !!(await db.settings.get('main'))?.startMitte, []);
+  const tabs = startMitte ? [TABS[1], TABS[2], TABS[0], TABS[3], TABS[4]] : TABS;
+
   const top = stack[stack.length - 1];
 
   return (
     <AppContext.Provider value={api}>
       <main style={{ display: top ? 'none' : undefined }}>
         {tab === 'start' && <LockedStartScreen />}
-        {tab === 'tests' && <TestsScreen />}
         {tab === 'einheiten' && <UnitsScreen />}
+        {tab === 'uebungen' && <ExercisesScreen />}
         {tab === 'verlauf' && <HistoryScreen />}
-        {tab === 'erfolge' && <AchievementsScreen />}
-        {tab === 'mehr' && <MoreScreen />}
+        {tab === 'einstellungen' && <SettingsScreen />}
       </main>
 
-      {!top && (
+      {!top && startMitte !== undefined && (
         <nav className="tabbar" aria-label="Hauptmenü">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button key={t.id} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
               <Icon name={t.icon} size={26} stroke={2} />
               <span>{t.label}</span>
@@ -144,10 +147,7 @@ export function App({ initialCelebrations }: { initialCelebrations: Celebration[
           {r.name === 'pain' && <PainScreen datum={r.datum} />}
           {r.name === 'painDiary' && <PainDiaryScreen />}
           {r.name === 'unitEdit' && <UnitEditScreen unitId={r.unitId} />}
-          {r.name === 'exercises' && <ExercisesScreen />}
           {r.name === 'exerciseEdit' && <ExerciseEditScreen id={r.id} />}
-          {r.name === 'settings' && <SettingsScreen />}
-          {r.name === 'mehr' && <MoreScreen overlay />}
           {r.name === 'test' && <TestEditScreen testId={r.testId} />}
           {r.name === 'kategorie' && <KategorieScreen art={r.art} />}
         </div>

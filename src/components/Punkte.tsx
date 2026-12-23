@@ -1,45 +1,6 @@
 import { Icon } from './Icon';
 import type { Kategorie, Punkte } from '../types';
-import { anteil, fmtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, type PunkteArt } from '../logic/points';
-
-/** Level-Karte einer Punkteart: Level, Balken bis zum nächsten Level, optional Wochenpunkte. */
-export function LevelKarte({ art, gesamt, woche }: { art: PunkteArt; gesamt: number; woche?: number }) {
-  const info = levelInfo(gesamt);
-  return (
-    <section className="card stack" style={{ gap: 8, padding: '14px 14px' }}>
-      <div className="row" style={{ gap: 8 }}>
-        <span className="punkte-icon" style={{ background: PUNKTE_HELL[art], color: PUNKTE_FARBE[art] }}>
-          <Icon name={PUNKTE_ICON[art]} size={20} stroke={2.4} />
-        </span>
-        <div className="stack" style={{ gap: 0, minWidth: 0 }}>
-          <span style={{ fontWeight: 700, fontSize: 15 }}>{PUNKTE_NAME[art]}</span>
-          <span className="small muted">Level {info.level}</span>
-        </div>
-      </div>
-      {woche !== undefined ? (
-        <p className="display" style={{ fontWeight: 800, fontSize: 30, lineHeight: 1, color: PUNKTE_FARBE[art] }}>
-          {fmtPunkte(woche)}<span className="small muted" style={{ fontWeight: 600, marginLeft: 6, fontFamily: 'inherit' }}>diese Woche</span>
-        </p>
-      ) : (
-        <p className="display" style={{ fontWeight: 800, fontSize: 30, lineHeight: 1, color: PUNKTE_FARBE[art] }}>
-          {fmtPunkte(gesamt)}<span className="small muted" style={{ fontWeight: 600, marginLeft: 6, fontFamily: 'inherit' }}>Punkte</span>
-        </p>
-      )}
-      <span className="bar" role="img" aria-label={`Level ${info.level}, noch ${fmtPunkte(info.bisNaechstes)} Punkte bis Level ${info.level + 1}`}>
-        <span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[art] }} />
-      </span>
-      <span className="muted" style={{ fontSize: 12 }}>noch {fmtPunkte(info.bisNaechstes)} bis Level {info.level + 1}</span>
-    </section>
-  );
-}
-
-export function LevelKarten({ gesamt, woche }: { gesamt: Punkte; woche?: Punkte }) {
-  return (
-    <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-      {PUNKTE_ARTEN.map((a) => <LevelKarte key={a} art={a} gesamt={gesamt[a] ?? 0} woche={woche ? woche[a] ?? 0 : undefined} />)}
-    </div>
-  );
-}
+import { anteil, fmtPunkte, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe } from '../logic/points';
 
 /** Kleine Chips „+4 Gesundheit“ */
 export function PunkteChips({ punkte, plus = true }: { punkte: Punkte; plus?: boolean }) {
@@ -104,17 +65,12 @@ export function PunkteLegende() {
   );
 }
 
-/** Kategorie einer Übung als farbige Chips. */
-export function KategorieChips({ kategorie }: { kategorie: Kategorie }) {
+/** Kategorien einer Übung, farbig und ohne Rahmen. */
+export function KategorieText({ kategorie }: { kategorie: Kategorie }) {
   const a = anteil(kategorie);
-  const arten: PunkteArt[] = PUNKTE_ARTEN.filter((x) => (a[x] ?? 0) > 0);
   return (
-    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      {arten.map((x) => (
-        <span key={x} className="punkte-chip" style={{ background: PUNKTE_HELL[x], color: PUNKTE_FARBE[x], padding: '2px 8px', fontSize: 12 }}>
-          <Icon name={PUNKTE_ICON[x]} size={13} stroke={2.4} />{a[x] < 1 ? '½ ' : ''}{PUNKTE_NAME[x]}
-        </span>
-      ))}
+    <span className="row small" style={{ gap: 8, fontWeight: 600 }}>
+      {PUNKTE_ARTEN.filter((x) => (a[x] ?? 0) > 0).map((x) => <span key={x} style={{ color: PUNKTE_FARBE[x] }}>{PUNKTE_NAME[x]}</span>)}
     </span>
   );
 }

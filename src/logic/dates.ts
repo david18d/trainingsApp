@@ -51,3 +51,8 @@ export function formatDuration(sec: number): string {
   const s = Math.round(sec % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
 }
+
+/** Sekunden → „75 min“ (mindestens 1) */
+export function formatMinuten(sec: number): string {
+  return `${Math.max(1, Math.round(sec / 60))} min`;
+}

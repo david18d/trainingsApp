@@ -7,7 +7,7 @@ import { LineChart, ScreenHeader, Stepper } from '../components/ui';
 import { V, type TestDef } from '../variant';
 import { dayKey, formatShort } from '../logic/dates';
 import { saveTest } from '../logic/engine';
-import { besterWert, formatEingabe, formatTestWert, testVerlauf, testWert } from '../logic/tests';
+import { formatEingabe, formatTestWert, testVerlauf, testWert } from '../logic/tests';
 import { PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON } from '../logic/points';
 import type { TestErgebnis } from '../types';
 
@@ -26,47 +26,55 @@ export function Sparkline({ werte, farbe = 'var(--orange)', w = 96, h = 32 }: { 
   );
 }
 
-export function TestsScreen() {
+/** Tests als Liste: gemachte zuerst mit Wert und Kurve, der Rest darunter. */
+export function TestsListe() {
   const app = useApp();
   const tests = useLiveQuery(() => db.tests.toArray(), []);
-  if (!tests) return <div className="screen" />;
-  return (
-    <div className="screen">
-      <h1>Tests</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Teste alle 4–8 Wochen ausgeruht und gut aufgewärmt. So siehst du, ob dein Training wirkt.</p>
-      {V.tests.map((def) => <TestKarte key={def.id} def={def} tests={tests} onOpen={() => app.push({ name: 'test', testId: def.id })} />)}
-    </div>
+  if (!tests) return null;
+  const alle = V.tests.map((def) => ({ def, verlauf: testVerlauf(def, tests) }));
+  const gemacht = alle.filter((t) => t.verlauf.length > 0);
+  const offen = alle.filter((t) => t.verlauf.length === 0);
+  const symbol = (def: TestDef) => (
+    <span className="punkte-icon" style={{ background: PUNKTE_HELL[def.kategorie], color: PUNKTE_FARBE[def.kategorie] }}><Icon name={PUNKTE_ICON[def.kategorie]} size={18} stroke={2.4} /></span>
   );
-}
-
-function TestKarte({ def, tests, onOpen }: { def: TestDef; tests: TestErgebnis[]; onOpen: () => void }) {
-  const verlauf = testVerlauf(def, tests);
-  const letzter = verlauf[verlauf.length - 1];
-  const vorletzter = verlauf[verlauf.length - 2];
-  const best = besterWert(def, tests);
-  const diff = letzter && vorletzter ? letzter.wert - vorletzter.wert : null;
   return (
-    <button className="card" onClick={onOpen} style={{ border: 0, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 14, width: '100%' }}>
-      <span className="punkte-icon" style={{ background: PUNKTE_HELL[def.kategorie], color: PUNKTE_FARBE[def.kategorie] }}>
-        <Icon name={PUNKTE_ICON[def.kategorie]} size={20} stroke={2.4} />
-      </span>
-      <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-        <span className="eyebrow">{def.name}</span>
-        {letzter ? (
-          <span className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-            <span className="display" style={{ fontWeight: 800, fontSize: 28, lineHeight: 1.05 }}>{formatTestWert(def, letzter.wert)}</span>
-            {diff !== null && diff !== 0 && (
-              <span style={{ color: diff > 0 ? 'var(--orange-dark)' : 'var(--soft)', fontWeight: 700, fontSize: 14 }}>{diff > 0 ? '▲' : '▼'}{def.art === 'stufe' || def.art === 'grad' ? '' : ` ${String(Math.abs(Math.round(diff * 10) / 10)).replace('.', ',')}`}</span>
-            )}
-          </span>
-        ) : (
-          <span className="muted" style={{ fontSize: 15 }}>Noch nicht getestet</span>
-        )}
-        {best !== null && verlauf.length > 1 && <span className="small muted">Bestwert {formatTestWert(def, best)}</span>}
-      </span>
-      <Sparkline werte={verlauf.map((v) => v.wert)} farbe={PUNKTE_FARBE[def.kategorie]} />
-      <span style={{ color: 'var(--soft)', display: 'flex' }}><Icon name="chevron" size={18} /></span>
-    </button>
+    <>
+      <p className="small muted" style={{ lineHeight: 1.45 }}>Alle 4–8 Wochen, ausgeruht und gut aufgewärmt.</p>
+      {gemacht.length > 0 && (
+        <div className="card liste">
+          {gemacht.map(({ def, verlauf }) => {
+            const wert = verlauf[verlauf.length - 1].wert;
+            const vorher = verlauf[verlauf.length - 2]?.wert;
+            return (
+              <button key={def.id} className="zeile" onClick={() => app.push({ name: 'test', testId: def.id })}>
+                {symbol(def)}
+                <span className="grow">
+                  <span className="small muted kuerzen" style={{ display: 'block' }}>{def.name}</span>
+                  <span className="row" style={{ gap: 6 }}>
+                    <b className="display" style={{ fontSize: 22, lineHeight: 1.15, whiteSpace: 'nowrap' }}>{formatTestWert(def, wert)}</b>
+                    {vorher !== undefined && wert !== vorher && <span style={{ fontSize: 12, color: wert > vorher ? 'var(--orange)' : 'var(--soft)' }} role="img" aria-label={wert > vorher ? 'besser als zuvor' : 'schwächer als zuvor'}>{wert > vorher ? '▲' : '▼'}</span>}
+                  </span>
+                </span>
+                <Sparkline werte={verlauf.map((v) => v.wert)} farbe={PUNKTE_FARBE[def.kategorie]} w={64} h={28} />
+                <Icon name="chevron" size={16} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {offen.length > 0 && (
+        <section className="stack" style={{ gap: 8 }}>
+          <span className="eyebrow">Noch nicht getestet</span>
+          <div className="card liste">
+            {offen.map(({ def }) => (
+              <button key={def.id} className="zeile" onClick={() => app.push({ name: 'test', testId: def.id })}>
+                {symbol(def)}<span className="grow titel">{def.name}</span><Icon name="chevron" size={16} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }
 

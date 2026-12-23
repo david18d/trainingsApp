@@ -4,7 +4,9 @@ import { useApp } from '../app-context';
 import { db, loescheUebung, newId } from '../db';
 import { Icon } from '../components/Icon';
 import { ExerciseList } from '../components/ExerciseList';
-import { IntensitaetWahl } from '../components/Intensitaet';
+import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
+import { KategorieText } from '../components/Punkte';
+import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { MESSART_NAME, type Exercise, type Kategorie, type Messart, type ParamDef } from '../types';
@@ -14,36 +16,14 @@ export function ExercisesScreen() {
   const app = useApp();
   const exercises = useLiveQuery(async () => (await db.exercises.toArray()).filter((e) => !e.geloescht), []);
   if (!exercises) return <div className="screen" />;
-  const paused = exercises.filter((e) => e.pausiert);
-
-  const reactivate = async (e: Exercise) => {
-    await db.exercises.update(e.id, { pausiert: false, pausiertGrund: undefined });
-    app.toast(`${e.name} ist wieder aktiv.`);
-  };
-
   return (
     <div className="screen">
-      <ScreenHeader title="Übungen" onBack={app.pop} />
-
-      {paused.length > 0 && (
-        <section className="stack">
-          <h2>Pausiert</h2>
-          {paused.map((e) => (
-            <div key={e.id} className="card stack" style={{ gap: 10, background: 'var(--card-soft)' }}>
-              <div>
-                <h3>{e.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Pausiert: {e.pausiertGrund ?? 'von dir pausiert'}. Kein Problem – deine Gesundheit geht vor.</p>
-              </div>
-              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => reactivate(e)}>Wieder aktivieren</button>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <button className="btn secondary" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={20} /> Eigene Übung anlegen</button>
-
-      <ExerciseList exercises={exercises} onPick={(e) => app.push({ name: 'exerciseEdit', id: e.id })}
-        hint={(e) => `${e.pausiert ? 'pausiert' : ''}${!e.vordefiniert ? `${e.pausiert ? ' · ' : ''}eigene` : ''}`} />
+      <div className="spread">
+        <h1>Übungen</h1>
+        <button className="btn small secondary" aria-label="Eigene Übung anlegen" onClick={() => app.push({ name: 'exerciseEdit' })}><Icon name="plus" size={18} /> Neu</button>
+      </div>
+      <ExerciseList exercises={exercises} pausierteZuerst onPick={(e) => app.push({ name: 'exerciseEdit', id: e.id })}
+        hint={(e) => [e.pausiert ? 'pausiert' : '', e.vordefiniert ? '' : 'eigene'].filter(Boolean).join(' · ')} />
     </div>
   );
 }
@@ -51,6 +31,7 @@ export function ExercisesScreen() {
 export function ExerciseEditScreen({ id }: { id?: string }) {
   const app = useApp();
   const existing = useLiveQuery(async (): Promise<Exercise | null> => (id ? (await db.exercises.get(id)) ?? null : null), [id]);
+  const trainiert = useLiveQuery(async () => (id ? (await db.sessions.orderBy('datum').toArray()).filter((s) => s.eintraege.some((e) => e.exerciseId === id)) : []), [id]) ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState<Exercise | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -63,6 +44,13 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   if (!form) return <div className="screen" />;
   const readOnly = form.vordefiniert;
+  const fortschritt = id && trainiert.length > 0 && (
+    <section className="card stack">
+      <h2>Dein Fortschritt</h2>
+      <p className="small">{bestwerte(form, trainiert).map((b) => `Bestwert${b.hantel ? ` ${b.hantel}` : ''}: ${b.text}`).join(' · ')}</p>
+      <UebungsFortschritt ex={form} sessions={trainiert} />
+    </section>
+  );
   const set = (p: Partial<Exercise>) => {
     setForm({ ...form, ...p });
     setDirty(true);
@@ -92,12 +80,20 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
       {readOnly ? (
         <>
-          <div className="row" style={{ gap: 8 }}>
-            <span className="tag grey">{MESSART_NAME[form.messart]}</span>
+          <div className="row" style={{ gap: 14 }}>
+            <KategorieText kategorie={form.kategorie} />
+            <IntensitaetBalken wert={form.intensitaet} text />
           </div>
           <p style={{ fontSize: 16, lineHeight: 1.55 }}>{form.beschreibung}</p>
-          <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-          <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+          {fortschritt}
+          <details className="card klapp">
+            <summary>Übung anpassen</summary>
+            <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
+              <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
+              <IntensitaetWahl value={form.intensitaet ?? 3} onChange={(intensitaet) => set({ intensitaet })} />
+              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+            </div>
+          </details>
         </>
       ) : (
         <>
@@ -122,7 +118,15 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
         </>
       )}
 
-      <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+      {!readOnly && (
+        <>
+          <details className="card klapp">
+            <summary>Was trägst du ein?</summary>
+            <div style={{ paddingTop: 14 }}><ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} /></div>
+          </details>
+          {fortschritt}
+        </>
+      )}
 
       {(!readOnly || dirty) && (
         <button className="btn" disabled={!form.name.trim()} onClick={save}>Speichern</button>
@@ -131,7 +135,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
       {id && (
         <div className="stack" style={{ marginTop: 8 }}>
           {form.pausiert && <p className="notice warn">Pausiert: {form.pausiertGrund ?? 'von dir pausiert'}.</p>}
-          <button className="btn secondary" onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
+          <button className={form.pausiert ? 'btn secondary' : 'btn ghost'} onClick={togglePause}>{form.pausiert ? 'Wieder aktivieren' : 'Übung pausieren'}</button>
           {!V.schmerz && !readOnly && (confirmDelete ? (
             <div className="card stack">
               <p>„{form.name}“ wirklich löschen? Sie verschwindet auch aus deinen eigenen Trainings. Dein Verlauf bleibt erhalten.</p>
@@ -155,11 +159,8 @@ function ParamEditor({ messart, params, onChange }: { messart: Messart; params: 
   const available = PARAM_KATALOG.filter((k) => !params.some((p) => p.id === k.id) && (V.schmerz || k.id !== 'schmerz'));
 
   return (
-    <section className="card stack" style={{ gap: 12 }}>
-      <div>
-        <h3>Was trägst du ein?</h3>
-        <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>Diese Werte kannst du im Training bei der Übung eintragen.</p>
-      </div>
+    <section className="stack" style={{ gap: 12 }}>
+      <p className="small muted" style={{ lineHeight: 1.4 }}>Diese Werte kannst du im Training bei der Übung eintragen.</p>
       {params.map((p) => (
         <div key={p.id} className="spread" style={{ minHeight: 44, borderTop: '1px solid var(--set-border)', paddingTop: 8 }}>
           <div>

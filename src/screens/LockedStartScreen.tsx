@@ -1,20 +1,24 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
-import { dayKey, daysBetween, weekStart } from '../logic/dates';
-import { computeStreak, nextUnit, sessionsInWeek } from '../logic/rules';
+import { PunkteBalken, PunkteChips } from '../components/Punkte';
+import { dayKey, daysBetween, formatMinuten, formatShort, weekStart } from '../logic/dates';
+import { computeStreak, nextUnit, sessionDay, sessionsInWeek } from '../logic/rules';
 import { shareBackup } from '../logic/backup';
 import { fingerWarnung } from '../logic/plan';
-import { gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_NAME, summe, wochenPunkte, fmtPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
+import { fmtPunkte, gesamtPunkte, levelInfo, planPunkte, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_NAME, punkteVerlauf, sessionPunkte, summe, wochenPunkte } from '../logic/points';
 import { V } from '../variant';
+import { clearDraft, offenerDraft } from './training-draft';
 import { Sparkline } from './TestsScreen';
 
-/** Start von LOCKED: Wochenpunkte, Level je Kategorie, nächster Favorit, Test-Highlight. */
+/** Start: immer zuerst das nächste (oder offene) Training. Wie viel danach kommt, legt die Ansicht fest. */
 export function LockedStartScreen() {
   const app = useApp();
   const today = dayKey();
+  const [verwerfen, setVerwerfen] = useState(false);
   const data = useLiveQuery(async () => {
     const [settings, stats, sessions, units, weeks, exercises, tests] = await Promise.all([
       db.settings.get('main'), db.stats.get('main'), db.sessions.toArray(), db.units.toArray(), db.weekStatus.toArray(), db.exercises.toArray(), db.tests.toArray()
@@ -23,6 +27,7 @@ export function LockedStartScreen() {
   }, [today]);
   if (!data) return <div className="screen" />;
   const { settings, stats, sessions, units, weeks, exercises, tests } = data;
+  const ansicht = settings.startAnsicht ?? 'kompakt';
 
   const thisWeek = sessionsInWeek(sessions, weekStart(today));
   const streak = computeStreak(weeks, thisWeek >= settings.wochenziel);
@@ -31,109 +36,169 @@ export function LockedStartScreen() {
   const woche = wochenPunkte(sessions, exercises, weekStart(today));
   const level = levelInfo(summe(gesamt) / 3).level;
   const next = nextUnit(units, sessions);
-  const favoriten = units.filter((u) => u.inRotation).length;
   const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
+  const draft = offenerDraft();
+  const offen = draft ? units.find((u) => u.id === draft.unitId) : undefined;
   const backupDue = settings.letztesBackup
     ? daysBetween(dayKey(new Date(settings.letztesBackup)), today) >= settings.backupErinnerungTage
     : sessions.length > 0 && daysBetween(settings.startDatum, today) >= settings.backupErinnerungTage;
 
-  // Test mit dem jüngsten Ergebnis hervorheben
-  const highlight = V.tests
+  const andereFavoriten = units.filter((u) => u.inRotation && u.id !== next?.id && u.id !== offen?.id);
+  const letztes = [...sessions].sort((a, b) => b.datum.localeCompare(a.datum))[0];
+  const test = V.tests
     .map((def) => ({ def, verlauf: testVerlauf(def, tests) }))
     .filter((t) => t.verlauf.length > 0)
     .sort((a, b) => b.verlauf[b.verlauf.length - 1].e.datum.localeCompare(a.verlauf[a.verlauf.length - 1].e.datum))[0];
 
+  const kopf = (
+    <div className="spread">
+      <div className="row" style={{ gap: 10 }}>
+        <LockLogo />
+        <span className="wordmark">LOCKED</span>
+      </div>
+      <span className="lv-pill" aria-label={`Gesamtlevel ${level}`}>LV {level}</span>
+    </div>
+  );
+  const offenKarte = offen && (
+        <section className="card stack" aria-label="Offenes Training">
+          <p className="eyebrow" style={{ color: 'var(--orange)' }}>Noch offen</p>
+          <h2 className="gross">{offen.name}</h2>
+          <button className="btn" onClick={() => app.push({ name: 'training', unitId: offen.id })}>Weitermachen</button>
+          {verwerfen ? (
+            <div className="grid2">
+              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => setVerwerfen(false)}>Behalten</button>
+              <button className="btn small dark" style={{ width: '100%' }} onClick={() => { clearDraft(); setVerwerfen(false); app.toast('Offenes Training verworfen.'); }}>Ja, verwerfen</button>
+            </div>
+          ) : (
+            <button className="btn ghost" style={{ marginBottom: -10 }} onClick={() => setVerwerfen(true)}>Verwerfen</button>
+          )}
+        </section>
+  );
+  const wahlKarte = (
+        <section className="card stack">
+          <h2 className="gross">Wähl deine Favoriten</h2>
+          <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier Trainings mit dem Stern. Die App schlägt sie dir dann abwechselnd vor.</p>
+          <button className="btn" onClick={() => app.setTab('einheiten')}>Zu den Trainings</button>
+        </section>
+  );
+  const backupHinweis = backupDue && (
+        <div className="spread">
+          <p className="small muted">Zeit, deine Daten zu sichern.</p>
+          <button className="btn small ghost" onClick={() => shareBackup().then((ok) => ok && app.toast('Gesichert.')).catch(() => app.toast('Das hat nicht geklappt.'))}>Sichern</button>
+        </div>
+  );
+
+  if (ansicht === 'fokus') {
+    const punkte = next && planPunkte(next.items, exercises);
+    return (
+      <div className="screen">
+        {kopf}
+        <div className="fokus">
+          {offenKarte || (next ? (
+            <section className="stack" aria-label="Nächstes Training" style={{ gap: 14 }}>
+              <p className="eyebrow">Nächstes Training{next.dauerMin ? ` · ${next.dauerMin} min` : ''}</p>
+              <h2 className="riesig">{next.name}</h2>
+              {punkte && <PunkteChips punkte={punkte} />}
+              {finger && <p className="small muted" style={{ lineHeight: 1.45 }}>{finger}</p>}
+              <button className="btn" style={{ minHeight: 64, marginTop: 6 }} onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s</button>
+            </section>
+          ) : wahlKarte)}
+        </div>
+        {andereFavoriten.length > 0 && (
+          <section className="stack" style={{ gap: 8 }}>
+            <span className="eyebrow">Oder lieber</span>
+            <div className="card liste">
+              {andereFavoriten.slice(0, 4).map((u) => (
+                <button key={u.id} className="zeile" onClick={() => app.push({ name: 'training', unitId: u.id })}>
+                  <span className="grow titel">{u.name}</span>{u.dauerMin && <span className="small muted">{u.dauerMin} min</span>}<Icon name="chevron" size={16} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <p className="small muted" style={{ textAlign: 'center' }}>Diese Woche {thisWeek} von {settings.wochenziel} Trainings · {fmtPunkte(summe(woche))} Punkte</p>
+        {backupHinweis}
+      </div>
+    );
+  }
+
   return (
     <div className="screen">
-      <div className="spread">
-        <div className="row" style={{ gap: 10 }}>
-          <LockLogo />
-          <span className="wordmark">LOCKED</span>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="lv-pill" aria-label={`Gesamtlevel ${level}`}>LV {level}</span>
-          <button className="icon-btn" aria-label="Mehr" onClick={() => app.push({ name: 'mehr' })}><Icon name="settings" size={20} /></button>
-        </div>
-      </div>
+      {kopf}
 
-      {backupDue && (
-        <div className="card tight spread">
-          <p style={{ fontSize: 15 }}>Zeit, deine Daten zu sichern?</p>
-          <button className="btn small secondary" onClick={() => shareBackup().then((ok) => ok && app.toast('Gesichert.')).catch(() => app.toast('Das hat nicht geklappt.'))}>Sichern</button>
+      {offenKarte || (next ? (
+        <section className="card stack" aria-label="Nächstes Training">
+          <p className="eyebrow">Nächstes Training{next.dauerMin ? ` · ${next.dauerMin} min` : ''}</p>
+          <h2 className="gross">{next.name}</h2>
+          {finger && <p className="small muted" style={{ lineHeight: 1.45 }}>{finger}</p>}
+          <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s</button>
+          <button className="btn ghost" style={{ marginBottom: -10 }} onClick={() => app.setTab('einheiten')}>Anderes Training</button>
+        </section>
+      ) : wahlKarte)}
+
+      <section className="card stack" aria-label="Diese Woche" style={{ gap: 12 }}>
+        <div className="kennzahlen">
+          <div><b>{fmtPunkte(summe(woche))}</b><span>Punkte<br />diese Woche</span></div>
+          <div><b>{thisWeek}<small>/{settings.wochenziel}</small></b><span>Trainings<br />diese Woche</span></div>
+          <div><b>{streak.aktuell}</b><span>{streak.aktuell === 1 ? 'Woche' : 'Wochen'}<br />{beste > streak.aktuell ? `Serie · beste ${beste}` : 'Serie'}</span></div>
         </div>
+        {summe(woche) > 0 && <PunkteChips punkte={woche} />}
+      </section>
+
+      {ansicht === 'ausfuehrlich' && sessions.length > 0 && (
+        <section className="card stack">
+          <h2>Letzte 8 Wochen</h2>
+          <PunkteBalken daten={punkteVerlauf(sessions, exercises, today, 8).map((w) => ({ label: formatShort(w.woche), punkte: w.punkte }))} />
+        </section>
       )}
 
-      <div className="spread" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <p className="eyebrow">Diese Woche</p>
-          <p className="display" style={{ fontWeight: 800, fontSize: 64, lineHeight: 0.95 }}>
-            {fmtPunkte(summe(woche))}<span className="muted" style={{ fontSize: 22, fontWeight: 700 }}> Pkt</span>
-          </p>
-          <p className="small muted" style={{ marginTop: 4 }}>{thisWeek} von {settings.wochenziel} Trainings</p>
-        </div>
-        <div className="streak-box">
-          <span className="display" style={{ color: 'var(--orange)', fontWeight: 800, fontSize: 30, lineHeight: 1 }}>{streak.aktuell}</span>
-          <span className="small muted" style={{ lineHeight: 1.2 }}>Wochen<br />am Stück</span>
-        </div>
-      </div>
-
-      <div className="grid2">
+      <div className={ansicht === 'ausfuehrlich' ? 'grid2' : 'grid3'} style={{ gap: 8 }}>
         {PUNKTE_ARTEN.map((a) => {
           const info = levelInfo(gesamt[a] ?? 0);
           return (
-            <button key={a} className="cat-tile" style={{ textAlign: 'left', width: '100%', cursor: 'pointer', font: 'inherit', color: 'inherit' }} aria-label={`${PUNKTE_NAME[a]} Level ${info.level}`} onClick={() => app.push({ name: 'kategorie', art: a })}>
-              <div className="spread" style={{ gap: 6 }}>
-                <span style={{ fontWeight: 600, fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{PUNKTE_NAME[a]}</span>
-                <b className="display" style={{ color: PUNKTE_FARBE[a], fontSize: 18 }}>L{info.level}</b>
-              </div>
+            <button key={a} className="cat-tile" aria-label={`${PUNKTE_NAME[a]} Level ${info.level}`} onClick={() => app.push({ name: 'kategorie', art: a })}>
+              {ansicht === 'ausfuehrlich' ? (
+                <span className="spread" style={{ gap: 6 }}>
+                  <span className="kuerzen" style={{ fontWeight: 600, fontSize: 14 }}>{PUNKTE_NAME[a]}</span>
+                  <b className="display" style={{ color: PUNKTE_FARBE[a], fontSize: 18 }}>L{info.level}</b>
+                </span>
+              ) : (
+                <>
+                  <b className="display" style={{ display: 'block', color: PUNKTE_FARBE[a], fontSize: 22, lineHeight: 1 }}>L{info.level}</b>
+                  <span className="kuerzen" style={{ display: 'block', fontWeight: 600, fontSize: 12, marginTop: 4 }}>{PUNKTE_NAME[a]}</span>
+                </>
+              )}
               <span className="bar" style={{ height: 6, marginTop: 8 }}><span style={{ width: `${(info.imLevel / info.spanne) * 100}%`, background: PUNKTE_FARBE[a] }} /></span>
-              {(woche[a] ?? 0) > 0 && <span className="small" style={{ color: PUNKTE_FARBE[a], fontWeight: 600, marginTop: 4, display: 'block' }}>+{fmtPunkte(woche[a])} diese Woche</span>}
+              {ansicht === 'ausfuehrlich' && <span className="small muted" style={{ display: 'block', marginTop: 8 }}>noch {fmtPunkte(info.bisNaechstes)}{(woche[a] ?? 0) > 0 && <span style={{ color: PUNKTE_FARBE[a], fontWeight: 600 }}> · +{fmtPunkte(woche[a])}</span>}</span>}
             </button>
           );
         })}
       </div>
 
-      {streak.aktuell === 0 && streak.gebrochen && beste > 0 && (
-        <p className="notice peach">Neue Serie startet – deine beste bleibt {beste} {beste === 1 ? 'Woche' : 'Wochen'}.</p>
+      {ansicht === 'ausfuehrlich' && (letztes || test) && (
+        <div className="card liste">
+          {letztes && (
+            <button className="zeile" onClick={() => app.setTab('verlauf')}>
+              <span className="grow">
+                <span className="small muted">Letztes Training · {formatShort(sessionDay(letztes))} · {formatMinuten(letztes.dauer)}</span>
+                <span className="titel">{units.find((u) => u.id === letztes.unitId)?.name ?? letztes.unitName ?? 'Training'}</span>
+              </span>
+              <b className="wert">+{fmtPunkte(summe(sessionPunkte(letztes, exercises)))}</b><Icon name="chevron" size={16} />
+            </button>
+          )}
+          {test && (
+            <button className="zeile" onClick={() => app.push({ name: 'test', testId: test.def.id })}>
+              <span className="grow">
+                <span className="small muted">Letzter Test · {test.def.name}</span>
+                <span className="titel">{formatTestWert(test.def, test.verlauf[test.verlauf.length - 1].wert)}</span>
+              </span>
+              <Sparkline werte={test.verlauf.map((v) => v.wert)} w={64} h={28} /><Icon name="chevron" size={16} />
+            </button>
+          )}
+        </div>
       )}
 
-      {next ? (
-        <section className="card stack" style={{ gap: 10 }}>
-          <p className="eyebrow">Nächstes Training</p>
-          <div className="spread">
-            <h2 className="display" style={{ fontSize: 28, textTransform: 'uppercase' }}>{next.name}</h2>
-            <span style={{ color: 'var(--orange)', display: 'flex' }}><Icon name="star" size={22} filled /></span>
-          </div>
-          <p className="small muted">{next.items.length} {next.items.length === 1 ? 'Übung' : 'Übungen'}{next.dauerMin ? ` · ca. ${next.dauerMin} Min.` : ''}</p>
-          {finger && <p className="notice warn">{finger}</p>}
-          <button className="btn" onClick={() => app.push({ name: 'training', unitId: next.id })}>Los geht’s</button>
-          <button className="btn ghost" onClick={() => app.setTab('einheiten')}>Anderes Training wählen</button>
-        </section>
-      ) : (
-        <section className="card stack" style={{ gap: 10 }}>
-          <p className="eyebrow">Los geht’s</p>
-          <h2 className="display" style={{ fontSize: 26, textTransform: 'uppercase' }}>Wähl deine Favoriten</h2>
-          <p className="small muted" style={{ lineHeight: 1.45 }}>Markier im Katalog deine Trainings mit dem Stern. Die App schlägt sie dir dann abwechselnd vor.</p>
-          <button className="btn" onClick={() => app.setTab('einheiten')}>Zum Katalog <Icon name="arrow" size={20} stroke={2.5} /></button>
-        </section>
-      )}
-      {next && favoriten < 2 && <p className="small muted" style={{ textAlign: 'center' }}>Tipp: Markier mehrere Trainings mit dem Stern, dann wechselt die App ab.</p>}
-
-      {highlight ? (
-        <button className="card spread" style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => app.setTab('tests')}>
-          <div>
-            <p className="eyebrow">{highlight.def.name}</p>
-            <p className="display" style={{ fontWeight: 800, fontSize: 32, lineHeight: 1.05 }}>{formatTestWert(highlight.def, highlight.verlauf[highlight.verlauf.length - 1].wert)}</p>
-          </div>
-          <Sparkline werte={highlight.verlauf.map((v) => v.wert)} w={120} h={40} />
-        </button>
-      ) : (
-        <button className="link-row" style={{ border: '2px dashed var(--line)', background: 'transparent' }} onClick={() => app.setTab('tests')}>
-          <span style={{ color: 'var(--orange)', display: 'flex' }}><Icon name="gauge" /></span>
-          <span className="grow">Ersten Test machen – z. B. Max Hang</span>
-          <span style={{ color: 'var(--soft)', display: 'flex' }}><Icon name="chevron" size={18} /></span>
-        </button>
-      )}
+      {backupHinweis}
     </div>
   );
 }

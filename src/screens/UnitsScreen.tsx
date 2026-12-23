@@ -9,7 +9,7 @@ import { PunkteChips } from '../components/Punkte';
 import { UebungenListe } from '../components/UebungenListe';
 import { IntensitaetBalken } from '../components/Intensitaet';
 import { Icon } from '../components/Icon';
-import { ScreenHeader, Stepper, Switch } from '../components/ui';
+import { ScreenHeader, Stepper } from '../components/ui';
 import type { Exercise, Unit, UnitItem } from '../types';
 import { V } from '../variant';
 import { GRUPPEN } from '../variants/locked/units';
@@ -18,17 +18,18 @@ export function UnitsScreen() {
   const app = useApp();
   const data = useLiveQuery(async () => ({
     units: await db.units.orderBy('reihenfolge').toArray(),
-    exercises: await db.exercises.toArray()
+    exercises: await db.exercises.toArray(),
+    karten: (await db.settings.get('main'))?.trainingsAnsicht === 'karten'
   }), []);
   if (!data) return <div className="screen" />;
-  const { units, exercises } = data;
+  const { units, exercises, karten } = data;
 
   const copy = async (u: Unit) => {
     const max = Math.max(0, ...units.map((x) => x.reihenfolge));
     const id = newId();
     const { abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin } = u;
     await db.units.put({
-      id, name: `Kopie von ${u.name}`, vordefiniert: false, gruppe: V.id === 'locked' ? 'eigene' : undefined, items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
+      id, name: `Kopie von ${u.name}`, vordefiniert: false, gruppe: 'eigene', items: structuredClone(u.items), reihenfolge: max + 1, inRotation: false,
       abschluss, hinweis, keinZirkel, fingerEinheit, dauerMin
     });
     app.push({ name: 'unitEdit', unitId: id });
@@ -41,98 +42,102 @@ export function UnitsScreen() {
     app.push({ name: 'unitEdit', unitId: id });
   };
 
-  if (V.id === 'locked') return <Katalog units={units} exercises={exercises} copy={copy} createEmpty={createEmpty} />;
-
-  return (
-    <div className="screen">
-      <h1>Trainings</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Trainings in der Rotation werden dir abwechselnd als „Nächstes Training“ vorgeschlagen. Starten kannst du jedes.</p>
-      {units.map((u) => {
-        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = planPunkte(u.items, exercises);
-        return (
-          <section key={u.id} className="card stack" style={{ gap: 12 }}>
-            <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <div style={{ minWidth: 0 }}>
-                <h3 style={{ fontSize: 19 }}>{u.name}</h3>
-                <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>
-                  {names.length} {names.length === 1 ? 'Übung' : 'Übungen'}: {names.join(', ') || '–'}
-                </p>
-                <div style={{ marginTop: 6 }}><PunkteChips punkte={punkte} /></div>
-              </div>
-              <span className={u.vordefiniert ? 'tag grey' : 'tag'}>{u.vordefiniert ? 'Vorlage' : 'Eigene'}</span>
-            </div>
-            <Switch checked={u.inRotation} onChange={(v) => db.units.update(u.id, { inRotation: v })} label="In der Rotation" />
-            <button className="btn" disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
-            <div className={u.vordefiniert ? 'stack' : 'grid2'}>
-              {!u.vordefiniert && (
-                <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
-              )}
-              <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> {u.vordefiniert ? 'Als Vorlage kopieren' : 'Kopieren'}</button>
-            </div>
-          </section>
-        );
-      })}
-      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Eigenes Training erstellen</button>
-    </div>
-  );
+  return <Katalog karten={karten} units={units} exercises={exercises} copy={copy} createEmpty={createEmpty} />;
 }
 
 const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
 
-/** LOCKED: Trainings-Katalog mit Gruppen-Filter und Favoriten-Stern. */
-function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exercises: Exercise[]; copy: (u: Unit) => void; createEmpty: () => void }) {
+/** Trainings-Katalog als kompakte Liste oder als Karten; Antippen zeigt die Übungen. */
+function Katalog({ karten, units, exercises, copy, createEmpty }: { karten: boolean; units: Unit[]; exercises: Exercise[]; copy: (u: Unit) => void; createEmpty: () => void }) {
   const app = useApp();
   const favs = units.filter((u) => u.inRotation).length;
   const [filter, setFilter] = useState<string>(() => (favs > 0 ? 'fav' : 'alle'));
   const [offen, setOffen] = useState<string | null>(null);
-  const gruppen = [...GRUPPEN, { id: 'eigene', name: 'Eigene' }];
-  const sichtbar = units.filter((u) => filter === 'alle' || (filter === 'fav' ? u.inRotation : (u.gruppe ?? 'eigene') === filter));
+  const gruppeVon = (u: Unit) => (GRUPPEN_NAME[u.gruppe ?? ''] ? u.gruppe! : 'eigene');
+  const gruppen = [{ id: 'eigene', name: 'Eigene' }, ...GRUPPEN].filter((g) => units.some((u) => gruppeVon(u) === g.id));
+  const filterChips = [{ id: 'fav', name: 'Favoriten' }, { id: 'alle', name: 'Alle' }, ...gruppen];
+  const abschnitte = filter === 'fav'
+    ? [{ id: 'fav', name: '', liste: units.filter((u) => u.inRotation) }]
+    : gruppen.filter((g) => filter === 'alle' || filter === g.id).map((g) => ({ ...g, name: filter === 'alle' ? g.name : '', liste: units.filter((u) => gruppeVon(u) === g.id) }));
+
+  const stern = (u: Unit) => (
+    <button className="icon-btn blass" aria-label={u.inRotation ? `${u.name} aus Favoriten entfernen` : `${u.name} als Favorit markieren`} aria-pressed={u.inRotation}
+      style={{ color: u.inRotation ? 'var(--orange)' : 'var(--soft)' }} onClick={() => db.units.update(u.id, { inRotation: !u.inRotation })}>
+      <Icon name="star" size={22} filled={u.inRotation} />
+    </button>
+  );
+  const meta = (u: Unit) => <>{u.dauerMin ? `${u.dauerMin} min · ` : ''}{u.items.length} {u.items.length === 1 ? 'Übung' : 'Übungen'} <span className={offen === u.id ? 'pfeil auf' : 'pfeil'} style={{ display: 'inline-flex', verticalAlign: '-1px' }}><Icon name="chevron" size={11} /></span></>;
+  const aendern = (u: Unit) => (u.vordefiniert
+    ? <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> Kopieren und anpassen</button>
+    : (
+      <div className="grid2">
+        <button className="btn small secondary" style={{ width: '100%' }} onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /> Bearbeiten</button>
+        <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> Kopieren</button>
+      </div>
+    ));
+
+  const karte = (u: Unit) => {
+    const auf = offen === u.id;
+    const namen = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean).join(' · ');
+    return (
+      <section key={u.id} className="card stack" style={{ gap: 12 }}>
+        <div className="spread" style={{ alignItems: 'flex-start' }}>
+          <button className="blank" style={{ flex: 1, minWidth: 0 }} aria-expanded={auf} aria-label={`Übungen von ${u.name}`} onClick={() => setOffen(auf ? null : u.id)}>
+            <span className="small muted">{meta(u)}</span>
+            <span className="display" style={{ display: 'block', fontWeight: 700, fontSize: 24, lineHeight: 1.1, textTransform: 'uppercase', marginTop: 2 }}>{u.name}</span>
+            {!auf && <span className="small muted zweizeilig">{namen || 'Noch keine Übungen'}</span>}
+          </button>
+          {stern(u)}
+        </div>
+        <PunkteChips punkte={planPunkte(u.items, exercises)} />
+        {auf && u.items.length > 0 && <UebungenListe unit={u} exercises={exercises} />}
+        <button className="btn small" style={{ width: '100%' }} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
+        {auf && aendern(u)}
+      </section>
+    );
+  };
+
+  const zeile = (u: Unit) => {
+    const auf = offen === u.id;
+    return (
+      <div key={u.id}>
+        <div className="zeile">
+          <button className="grow blank" aria-expanded={auf} aria-label={`Übungen von ${u.name}`} onClick={() => setOffen(auf ? null : u.id)}>
+            <span className="titel">{u.name}</span>
+            <span className="small muted">{meta(u)}</span>
+          </button>
+          {stern(u)}
+          <button className="icon-btn los" aria-label={`${u.name} starten`} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>
+            <Icon name="play" size={18} filled />
+          </button>
+        </div>
+        {auf && (
+          <div className="stack" style={{ gap: 12, paddingBottom: 14 }}>
+            <PunkteChips punkte={planPunkte(u.items, exercises)} />
+            {u.items.length > 0 ? <UebungenListe unit={u} exercises={exercises} /> : <p className="small muted">Noch keine Übungen.</p>}
+            {aendern(u)}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="screen">
-      <h1>Trainings</h1>
-      <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Markier deine Trainings mit dem Stern. Favoriten schlägt dir die App abwechselnd als „Nächstes Training“ vor.</p>
-      <div className="row chip-scroll" style={{ gap: 6 }}>
-        <button className="chip" style={{ minHeight: 38, fontSize: 13, whiteSpace: 'nowrap' }} aria-pressed={filter === 'fav'} onClick={() => setFilter('fav')}>★ Favoriten ({favs})</button>
-        <button className="chip" style={{ minHeight: 38, fontSize: 13 }} aria-pressed={filter === 'alle'} onClick={() => setFilter('alle')}>Alle</button>
-        {gruppen.filter((g) => units.some((u) => (u.gruppe ?? 'eigene') === g.id)).map((g) => (
-          <button key={g.id} className="chip" style={{ minHeight: 38, fontSize: 13, whiteSpace: 'nowrap' }} aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name}</button>
-        ))}
+      <div className="spread">
+        <h1>Trainings</h1>
+        <button className="btn small secondary" aria-label="Eigenes Training erstellen" onClick={createEmpty}><Icon name="plus" size={18} /> Neu</button>
       </div>
-      {sichtbar.length === 0 && filter === 'fav' && (
-        <p className="notice peach">Noch keine Favoriten. Tipp bei „Alle“ auf den Stern neben einem Training.</p>
-      )}
-      {sichtbar.map((u) => {
-        const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = planPunkte(u.items, exercises);
-        const auf = offen === u.id;
-        return (
-          <section key={u.id} className="card stack" style={{ gap: 10 }}>
-            <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0, flex: 1 }} aria-expanded={auf} aria-label={`Übungen von ${u.name}`}
-                onClick={() => u.items.length && setOffen(auf ? null : u.id)}>
-                <span className="eyebrow">{GRUPPEN_NAME[u.gruppe ?? ''] ?? 'Eigenes'}{u.dauerMin ? ` · ${u.dauerMin} min` : ''}</span>
-                <h3 className="display" style={{ fontSize: 22, textTransform: 'uppercase', marginTop: 2 }}>{u.name}</h3>
-                {!auf && <p className="small muted" style={{ marginTop: 4, lineHeight: 1.4 }}>{names.join(' · ') || 'Noch keine Übungen'}</p>}
-                {u.items.length > 0 && <p className="small" style={{ marginTop: 4, color: 'var(--orange)', fontWeight: 600 }}>{auf ? 'Übungen zuklappen ▴' : `${u.items.length} ${u.items.length === 1 ? 'Übung' : 'Übungen'} ansehen ▾`}</p>}
-              </button>
-              <button className="icon-btn" aria-label={u.inRotation ? `${u.name} aus Favoriten entfernen` : `${u.name} als Favorit markieren`} aria-pressed={u.inRotation}
-                style={{ background: 'transparent', color: u.inRotation ? 'var(--orange)' : 'var(--soft)' }}
-                onClick={() => db.units.update(u.id, { inRotation: !u.inRotation })}>
-                <Icon name="star" size={26} filled={u.inRotation} />
-              </button>
-            </div>
-            {auf && <UebungenListe unit={u} exercises={exercises} />}
-            <PunkteChips punkte={punkte} />
-            <div className="row" style={{ gap: 8 }}>
-              <button className="btn small" style={{ flex: 1 }} disabled={u.items.length === 0} onClick={() => app.push({ name: 'training', unitId: u.id })}>Starten</button>
-              {!u.vordefiniert && <button className="icon-btn" aria-label="Bearbeiten" onClick={() => app.push({ name: 'unitEdit', unitId: u.id })}><Icon name="edit" size={18} /></button>}
-              <button className="icon-btn" aria-label={u.vordefiniert ? 'Als Vorlage kopieren' : 'Kopieren'} onClick={() => copy(u)}><Icon name="copy" size={18} /></button>
-            </div>
-          </section>
-        );
-      })}
-      <button className="btn secondary" onClick={createEmpty}><Icon name="plus" size={20} /> Eigenes Training erstellen</button>
+      <div className="row chip-scroll" style={{ gap: 6 }}>
+        {filterChips.map((g) => <button key={g.id} className="chip klein" aria-pressed={filter === g.id} onClick={() => setFilter(g.id)}>{g.name}</button>)}
+      </div>
+      {filter === 'fav' && favs === 0 && <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Noch keine Favoriten. Tipp unter „Alle“ auf den Stern – die App schlägt dir deine Favoriten dann abwechselnd vor.</p>}
+      {abschnitte.filter((g) => g.liste.length > 0).map((g) => (
+        <section key={g.id} className="stack" style={{ gap: 8 }}>
+          {g.name && <span className="eyebrow">{g.name}</span>}
+          {karten ? g.liste.map(karte) : <div className="card liste">{g.liste.map(zeile)}</div>}
+        </section>
+      ))}
     </div>
   );
 }

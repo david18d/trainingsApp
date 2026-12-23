@@ -139,8 +139,8 @@ export function entryScore(entry: SessionEintrag, messart: Messart): number {
     let v = 0;
     if (messart === 'zeit') v = s.sekunden ?? 0;
     else if (messart === 'wdh') v = s.wdh ?? 0;
-    else if (messart === 'gewicht_zeit') v = Math.round(((s.gewicht ?? 0) + 500) * 2) * 1000 + Math.min(999, s.sekunden ?? 0);
-    else v = (s.gewicht ?? 0) * 1000 + (s.wdh ?? 0);
+    else if (messart === 'gewicht_zeit') v = Math.round(((s.gewicht ?? 0) + 500) * 100) * 1000 + Math.min(999, s.sekunden ?? 0);
+    else v = Math.round((s.gewicht ?? 0) * 100) * 1000 + Math.min(999, s.wdh ?? 0);
     best = Math.max(best, v);
   }
   return best;
@@ -151,12 +151,12 @@ export function formatScore(score: number, messart: Messart): string {
   if (messart === 'wdh') return `${score} Wdh.`;
   if (messart === 'routen') return `${score} ${score === 1 ? V.routen.einzahl : V.routen.mehrzahl}`;
   if (messart === 'gewicht_zeit') {
-    const kg = Math.floor(score / 1000) / 2 - 500;
+    const kg = Math.floor(score / 1000) / 100 - 500;
     return `${kg >= 0 ? '+' : '−'}${String(Math.abs(kg)).replace('.', ',')} kg × ${score % 1000} s`;
   }
-  const kg = Math.floor(score / 1000);
+  const kg = Math.floor(score / 1000) / 100;
   const wdh = score % 1000;
-  return `${kg} kg × ${wdh}`;
+  return `${String(kg).replace('.', ',')} kg × ${wdh}`;
 }
 
 /** Kurz- oder Langhantel: Bestleistungen werden getrennt geführt ('' = ohne Angabe). */

@@ -3,6 +3,15 @@ import { Icon } from './Icon';
 import type { Celebration } from '../logic/engine';
 import { V } from '../variant';
 
+/** Umschalter zwischen Bereichen einer Seite. */
+export function Segmente<T extends string>({ optionen, wert, onChange, label }: { optionen: readonly { id: T; name: string }[]; wert: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="segmente" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${optionen.length}, minmax(0, 1fr))` }}>
+      {optionen.map((o) => <button key={o.id} aria-pressed={o.id === wert} onClick={() => onChange(o.id)}>{o.name}</button>)}
+    </div>
+  );
+}
+
 export function ScreenHeader({ title, onBack, backLabel = 'Zurück', right }: { title?: string; onBack?: () => void; backLabel?: string; right?: ReactNode }) {
   return (
     <div className="spread" style={{ minHeight: 44 }}>
@@ -155,7 +164,7 @@ export function LineChart({ points, max, unit, emptyText, color = 'var(--orange)
   max?: number; unit?: string; emptyText: string; color?: string; height?: number;
 }) {
   if (points.length === 0) return <p className="muted" style={{ padding: '24px 0', textAlign: 'center' }}>{emptyText}</p>;
-  const W = 340, H = height, padL = 30, padR = 10, padT = 12, padB = 26;
+  const W = 340, H = height, padL = 30, padR = 18, padT = 12, padB = 26;
   const top = max ?? Math.max(...points.map((p) => p.value), 1) * 1.15;
   const x = (i: number) => padL + (points.length === 1 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (points.length - 1));
   const y = (v: number) => padT + (1 - v / top) * (H - padT - padB);

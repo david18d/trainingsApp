@@ -149,6 +149,9 @@ export interface Achievement {
   freigeschaltetAm: string;
 }
 
+export type StartAnsicht = 'fokus' | 'kompakt' | 'ausfuehrlich';
+export type TrainingsAnsicht = 'liste' | 'karten';
+
 export interface Settings {
   id: 'main';
   wochenziel: number;
@@ -164,6 +167,10 @@ export interface Settings {
   physioSchritteZeigen: boolean;
   /** Körpergewicht in kg (für Tests in % Körpergewicht) */
   koerpergewicht?: number;
+  /** Ansicht: Aufbau der Startseite, der Trainingsliste und Platz des Start-Reiters */
+  startAnsicht?: StartAnsicht;
+  trainingsAnsicht?: TrainingsAnsicht;
+  startMitte?: boolean;
 }
 
 export interface WeekStatus {

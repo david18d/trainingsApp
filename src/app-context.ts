@@ -1,17 +1,14 @@
 import { createContext, useContext } from 'react';
 import type { Celebration } from './logic/engine';
 
-export type Tab = 'start' | 'einheiten' | 'tests' | 'verlauf' | 'erfolge' | 'mehr';
+export type Tab = 'start' | 'einheiten' | 'uebungen' | 'verlauf' | 'einstellungen';
 
 export type Route =
   | { name: 'training'; unitId: string }
   | { name: 'pain'; datum: string }
   | { name: 'painDiary' }
   | { name: 'unitEdit'; unitId: string }
-  | { name: 'exercises' }
   | { name: 'exerciseEdit'; id?: string }
-  | { name: 'settings' }
-  | { name: 'mehr' }
   | { name: 'test'; testId: string }
   | { name: 'kategorie'; art: string };
 
