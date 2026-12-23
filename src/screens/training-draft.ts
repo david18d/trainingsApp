@@ -18,6 +18,9 @@ export interface DraftEntry {
   skipped?: boolean;
   /** Werte, die einmal pro Übung gelten */
   werte?: Record<string, ParamWert>;
+  /** Übungen nach Zeit: bisher gezählte Minuten und Start der laufenden Uhr */
+  minuten?: number;
+  laeuftSeit?: number;
 }
 
 export interface Draft {

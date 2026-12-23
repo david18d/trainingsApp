@@ -49,6 +49,8 @@ export interface Exercise {
   intensitaet?: Intensitaet;
   /** Intensität einer Vorlage selbst geändert */
   intensitaetGeaendert?: boolean;
+  /** Punkte nach Zeit statt pro Satz: Punkte je Punkte-Art für eine Stunde */
+  punkteProStunde?: Record<string, number>;
 }
 
 /** Eine Übung in einem Training, mit Vorgaben. */
@@ -67,6 +69,8 @@ export interface UnitItem {
   /** Pause zwischen den Sätzen */
   satzPauseSekunden?: number;
   jeSeite?: boolean;
+  /** Geplante Dauer bei Übungen, die nach Zeit zählen */
+  zielMinuten?: number;
 }
 
 export interface Unit {
@@ -105,6 +109,8 @@ export interface SessionEintrag {
   werte?: Record<string, ParamWert>;
   /** Wie schwer es sich angefühlt hat (LOCKED) */
   gefuehl?: Gefuehl;
+  /** Dauer bei Übungen, die nach Zeit zählen */
+  minuten?: number;
 }
 
 export interface Session {

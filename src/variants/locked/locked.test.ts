@@ -62,3 +62,18 @@ describe('Bestleistung nach Hantel getrennt', () => {
     expect(newPersonalBests(s(30), vorher, [ex])).toEqual([]);
   });
 });
+
+describe('Punkte nach Zeit', () => {
+  it('Board, Bouldern, alte Einträge', async () => {
+    const { eintragPunkte, planPunkte } = await import('../../logic/points');
+    const ex = (id: string) => ({ ...LOCKED_EXERCISES.find((e) => e.id === id)!, vordefiniert: true, pausiert: false });
+    const eintrag = (id: string, minuten?: number, n = 0) => ({ exerciseId: id, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})), ...(minuten !== undefined ? { minuten } : {}) });
+    expect(eintragPunkte(eintrag('board_session', 60, 30), ex('board_session'))).toMatchObject({ wand: 5, finger: 4, zug: 3, core: 3, anta: 0, mobility: 0 });
+    expect(eintragPunkte(eintrag('board_session', 45), ex('board_session'))).toMatchObject({ wand: 4, finger: 3, zug: 2.5, core: 2.5 });
+    expect(eintragPunkte(eintrag('limit_boulder', 120, 12), ex('limit_boulder'))).toMatchObject({ wand: 16, finger: 0, zug: 0 });
+    // ältere Einträge ohne Minuten: weiter pro Boulder
+    expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 6 });
+    const board = LOCKED_UNITS.find((u) => u.id === 'l_board')!;
+    expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ wand: 7, finger: 4, zug: 3, core: 3 });
+  });
+});

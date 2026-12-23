@@ -182,7 +182,7 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
             return (
               <div key={i} className="spread">
                 <span>{ex?.name ?? 'Übung'}</span>
-                <span className="muted">{n} {ex?.messart === 'routen' ? V.routen.mehrzahl : n === 1 ? 'Satz' : 'Sätze'}</span>
+                <span className="muted">{e.minuten !== undefined ? `${e.minuten} min${n ? ` · ${n} ${V.routen.mehrzahl}` : ''}` : `${n} ${ex?.messart === 'routen' ? V.routen.mehrzahl : n === 1 ? 'Satz' : 'Sätze'}`}</span>
               </div>
             );
           })}

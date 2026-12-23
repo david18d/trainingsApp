@@ -1,6 +1,8 @@
-// Punkte: 1 Punkt pro erledigtem Satz, je nach Kategorie der Übung
+// Punkte: 1 Punkt pro erledigtem Satz, je nach Kategorie der Übung.
+// Boulder- und Routen-Sessions (Messart „routen“) zählen nach Zeit: 8 Punkte pro Stunde,
+// einzelne Übungen können eigene Stundenwerte haben (z. B. Board).
 // für die Punkte-Arten der App (BackUp: Gesundheit/Bouldern, LOCKED: Finger, Zug, …).
-import type { Exercise, Kategorie, Punkte, Session, SessionEintrag } from '../types';
+import type { Exercise, Kategorie, Punkte, Session, SessionEintrag, UnitItem } from '../types';
 import { V, type PunkteArtDef } from '../variant';
 import { sessionDay } from './rules';
 import { addDays, weekStart } from './dates';
@@ -31,7 +33,24 @@ export function summe(p: Punkte): number {
   return PUNKTE_ARTEN.reduce((s, a) => s + (p[a] ?? 0), 0);
 }
 
+/** Punkte pro Stunde bei Übungen, die nach Zeit zählen; sonst null. */
+export const PUNKTE_PRO_STUNDE = 8;
+export function stundenPunkte(ex: Exercise | undefined): Punkte | null {
+  if (!ex) return null;
+  if (ex.punkteProStunde) return { ...NULL_PUNKTE, ...ex.punkteProStunde };
+  if (ex.messart !== 'routen') return null;
+  return Object.fromEntries(Object.entries(anteil(ex.kategorie)).map(([k, v]) => [k, v * PUNKTE_PRO_STUNDE]));
+}
+
+/** Auf halbe Punkte gerundet */
+const halb = (n: number) => Math.round(n * 2) / 2;
+
 export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punkte {
+  const proStunde = stundenPunkte(ex);
+  // Ältere Einträge ohne Minuten zählen weiter pro Satz
+  if (proStunde && e.minuten !== undefined) {
+    return Object.fromEntries(Object.entries(proStunde).map(([k, v]) => [k, halb((v * e.minuten!) / 60)]));
+  }
   const n = e.saetze.length;
   const a = anteil(ex?.kategorie);
   return Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v * n]));
@@ -39,6 +58,14 @@ export function eintragPunkte(e: SessionEintrag, ex: Exercise | undefined): Punk
 
 export function berechnePunkte(eintraege: SessionEintrag[], exercises: Exercise[]): Punkte {
   return eintraege.reduce((sum, e) => add(sum, eintragPunkte(e, exercises.find((x) => x.id === e.exerciseId))), NULL_PUNKTE);
+}
+
+/** Punkte, die ein Training bringt, wenn alles wie geplant gemacht wird. */
+export function planPunkte(items: UnitItem[], exercises: Exercise[]): Punkte {
+  return berechnePunkte(items.map((i) => ({
+    exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})),
+    ...(i.zielMinuten !== undefined ? { minuten: i.zielMinuten } : {})
+  })), exercises);
 }
 
 /** Gespeicherte Punkte, für ältere Trainings nachberechnet. */

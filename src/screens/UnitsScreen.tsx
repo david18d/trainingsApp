@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, newId, loescheTraining } from '../db';
 import { zielText } from '../logic/plan';
-import { berechnePunkte } from '../logic/points';
+import { planPunkte } from '../logic/points';
 import { ExerciseList } from '../components/ExerciseList';
 import { PunkteChips } from '../components/Punkte';
 import { UebungenListe } from '../components/UebungenListe';
@@ -49,7 +49,7 @@ export function UnitsScreen() {
       <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Trainings in der Rotation werden dir abwechselnd als „Nächstes Training“ vorgeschlagen. Starten kannst du jedes.</p>
       {units.map((u) => {
         const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
+        const punkte = planPunkte(u.items, exercises);
         return (
           <section key={u.id} className="card stack" style={{ gap: 12 }}>
             <div className="spread" style={{ alignItems: 'flex-start' }}>
@@ -104,7 +104,7 @@ function Katalog({ units, exercises, copy, createEmpty }: { units: Unit[]; exerc
       )}
       {sichtbar.map((u) => {
         const names = u.items.map((i) => exercises.find((e) => e.id === i.exerciseId)?.name).filter(Boolean);
-        const punkte = berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
+        const punkte = planPunkte(u.items, exercises);
         const auf = offen === u.id;
         return (
           <section key={u.id} className="card stack" style={{ gap: 10 }}>

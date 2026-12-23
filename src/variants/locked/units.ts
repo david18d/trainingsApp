@@ -4,7 +4,7 @@ import type { Unit, UnitItem } from '../../types';
 type U = Omit<Unit, 'vordefiniert' | 'reihenfolge' | 'inRotation'>;
 const i = (exerciseId: string, saetze: number, rest: Partial<UnitItem> = {}): UnitItem => ({ exerciseId, saetze, ...rest });
 const AUFW = i('finger_aufwaermen', 1, { zielWdh: 6, zielHinweis: '6 Hangs steigernd' });
-const EINKL = i('einklettern', 0, { zielHinweis: '15–20 min, Grad steigern' });
+const EINKL = i('einklettern', 0, { zielMinuten: 15, zielHinweis: '15–20 min, Grad steigern' });
 
 const KATALOG: U[] = [
   // Finger
@@ -40,26 +40,26 @@ const KATALOG: U[] = [
   // Wand
   { id: 'l_limit', gruppe: 'wand', name: 'Limit Bouldern', dauerMin: 90, keinZirkel: true,
     hinweis: '3–5 Züge am absoluten Limit. 3–5 min Pause zwischen Versuchen – Qualität vor Menge.',
-    items: [EINKL, i('limit_boulder', 0, { zielHinweis: '4–6 Boulder, je bis zu 5 Versuche' })] },
+    items: [EINKL, i('limit_boulder', 0, { zielMinuten: 75, zielHinweis: '4–6 Boulder, je bis zu 5 Versuche' })] },
   { id: 'l_triples', gruppe: 'wand', name: 'Boulder Triples', dauerMin: 50, keinZirkel: true,
     items: [EINKL, i('boulder_triples', 5, { zielWdh: 3, zielHinweis: '3 Durchstiege', satzPauseSekunden: 240 })] },
   { id: 'l_4x4', gruppe: 'wand', name: '4×4', dauerMin: 45, keinZirkel: true,
     items: [EINKL, i('vier_mal_vier', 4, { zielWdh: 4, zielHinweis: '4 Boulder', satzPauseSekunden: 240 })] },
   { id: 'l_board', gruppe: 'wand', name: 'Board-Session', dauerMin: 75, keinZirkel: true,
-    items: [EINKL, i('board_session', 0, { zielHinweis: 'Benchmarks + Projekte' })] },
+    items: [EINKL, i('board_session', 0, { zielMinuten: 60, zielHinweis: 'Benchmarks + Projekte' })] },
   { id: 'l_projekt', gruppe: 'wand', name: 'Projekt-Session', dauerMin: 90, keinZirkel: true,
-    items: [EINKL, i('projekt', 0, { zielHinweis: 'Züge lösen, dann verbinden' })] },
+    items: [EINKL, i('projekt', 0, { zielMinuten: 75, zielHinweis: 'Züge lösen, dann verbinden' })] },
   { id: 'l_flash', gruppe: 'wand', name: 'Flash & Technik', dauerMin: 60, keinZirkel: true,
-    items: [EINKL, i('technik_drills', 3, { zielSekunden: 300 }), i('flash_training', 0, { zielHinweis: '6–10 neue Boulder' }), i('abklettern', 3, { zielWdh: 3 })] },
+    items: [EINKL, i('technik_drills', 3, { zielSekunden: 300 }), i('flash_training', 0, { zielMinuten: 25, zielHinweis: '6–10 neue Boulder' }), i('abklettern', 3, { zielWdh: 3 })] },
   { id: 'l_kraftausdauer', gruppe: 'wand', name: 'Kraftausdauer Wand', dauerMin: 50, keinZirkel: true,
     items: [EINKL, i('on_off', 4, { zielWdh: 4, halteSekunden: 60, pauseSekunden: 60, satzPauseSekunden: 180 }), i('linked_boulders', 3, { zielWdh: 2, zielHinweis: '2–3 verbunden', satzPauseSekunden: 240 })] },
   { id: 'l_pyramide', gruppe: 'wand', name: 'Routen-Pyramide', dauerMin: 90, keinZirkel: true,
-    items: [i('routen_pyramide', 0, { zielHinweis: 'aufsteigend bis Limit und zurück' })] },
+    items: [i('routen_pyramide', 0, { zielMinuten: 90, zielHinweis: 'aufsteigend bis Limit und zurück' })] },
   { id: 'l_arc', gruppe: 'wand', name: 'ARC-Ausdauer', dauerMin: 75, keinZirkel: true,
     items: [i('arc', 3, { zielSekunden: 1200, satzPauseSekunden: 300 })] },
   { id: 'l_power_wand', gruppe: 'wand', name: 'Power an der Wand', dauerMin: 60, keinZirkel: true,
     items: [EINKL, i('dyno', 5, { zielWdh: 3, satzPauseSekunden: 120 }), i('ohne_fuesse', 4, { zielWdh: 2, zielHinweis: '2 Boulder', satzPauseSekunden: 180 }),
-      i('comp_style', 0, { zielHinweis: '4–6 Boulder' })] },
+      i('comp_style', 0, { zielMinuten: 25, zielHinweis: '4–6 Boulder' })] },
 
   // Core
   { id: 'l_front_lever', gruppe: 'core', name: 'Front-Lever-Session', dauerMin: 30,
@@ -105,7 +105,7 @@ const KATALOG: U[] = [
     items: [AUFW, i('max_hang_20', 5, { zielSekunden: 10, zielGewicht: 10, satzPauseSekunden: 180 }), i('klimmzug_gewicht', 4, { zielWdh: 3, zielGewicht: 20, satzPauseSekunden: 180 }),
       i('lockoff_90', 3, { zielSekunden: 5, zielGewicht: 0, jeSeite: true, satzPauseSekunden: 120 }), i('hollow_hold', 2, { zielSekunden: 30 })] },
   { id: 'l_bouldertag', gruppe: 'kombi', name: 'Bouldertag komplett', dauerMin: 120, keinZirkel: true,
-    items: [EINKL, i('limit_boulder', 0, { zielHinweis: '3–4 Boulder am Limit' }), i('boulder_triples', 3, { zielWdh: 3, satzPauseSekunden: 240 }),
+    items: [EINKL, i('limit_boulder', 0, { zielMinuten: 50, zielHinweis: '3–4 Boulder am Limit' }), i('boulder_triples', 3, { zielWdh: 3, satzPauseSekunden: 240 }),
       i('ring_liegestuetz', 3, { zielWdh: 10 }), i('aussenrotation', 2, { zielWdh: 12, zielGewicht: 4, jeSeite: true })] },
   { id: 'l_kurz', gruppe: 'kombi', name: 'Kurz & knackig', dauerMin: 30, fingerEinheit: true,
     items: [AUFW, i('max_hang_20', 3, { zielSekunden: 10, zielGewicht: 10, satzPauseSekunden: 150 }), i('klimmzug_gewicht', 3, { zielWdh: 3, zielGewicht: 20, satzPauseSekunden: 150 }),

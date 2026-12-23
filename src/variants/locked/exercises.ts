@@ -17,7 +17,11 @@ const stufe: ParamDef = { id: 'stufe', name: 'Stufe', einheit: '', typ: 'text', 
 
 type E = SeedExercise;
 const x = (id: string, name: string, kategorie: string, messart: E['messart'], intensitaet: E['intensitaet'], beschreibung: string, parameter?: ParamDef[]): E =>
-  ({ id, name, kategorie, messart, intensitaet, beschreibung, ...(parameter ? { parameter } : {}) });
+  ({ id, name, kategorie, messart, intensitaet, beschreibung, ...(parameter ? { parameter } : {}), ...(BOARD.includes(id) ? { punkteProStunde: BOARD_PUNKTE } : {}) });
+
+/** Board-Klettern zählt nach Zeit und auch für Finger, Zug und Core (Punkte pro Stunde) */
+const BOARD = ['board_session', 'board_limit', 'board_volumen'];
+const BOARD_PUNKTE = { wand: 5, finger: 4, zug: 3, core: 3 };
 
 export const LOCKED_EXERCISES: SeedExercise[] = [
   // ── Finger ───────────────────────────────────────────────────

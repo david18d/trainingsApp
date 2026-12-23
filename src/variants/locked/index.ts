@@ -119,7 +119,7 @@ export const LOCKED: Variant = {
     return Object.fromEntries(t.map((x) => [x, 1 / t.length]));
   },
   kategorieName: (k) => teile(k).map((t) => NAME[t]).join(' + ') || k,
-  kategorieWahl: { art: 'mehrfach', hinweis: '1 Punkt pro Satz. Bei zwei Kategorien je ein halber Punkt.' },
+  kategorieWahl: { art: 'mehrfach', hinweis: '1 Punkt pro Satz, Boulder- und Routen-Sessions 8 Punkte pro Stunde. Bei zwei Kategorien je die Hälfte.' },
   kategorieFilter: ARTEN.map((a) => ({ wert: a.id, name: a.name, passt: (k: string) => teile(k).includes(a.id) })),
   standardKategorie: 'finger',
   exercises: LOCKED_EXERCISES,

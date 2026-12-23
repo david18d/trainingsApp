@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { ScreenHeader } from '../components/ui';
 import { PunkteBalken } from '../components/Punkte';
 import { dayKey, formatShort, weekStart } from '../logic/dates';
-import { berechnePunkte, fmtPunkte, gesamtPunkte, levelInfo, punkteVerlauf, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
+import { planPunkte, fmtPunkte, gesamtPunkte, levelInfo, punkteVerlauf, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
 import { GRUPPEN } from '../variants/locked/units';
 import { V } from '../variant';
@@ -18,7 +18,7 @@ const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) 
 
 /** Punkte, die ein Training höchstens bringt (alle Sätze erledigt). */
 function unitPunkte(u: Unit, exercises: Exercise[]) {
-  return berechnePunkte(u.items.map((i) => ({ exerciseId: i.exerciseId, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: i.saetze }, () => ({})) })), exercises);
+  return planPunkte(u.items, exercises);
 }
 
 /** LOCKED: eine Kategorie im Detail – Level, Verlauf, passende Tests und Trainings. */

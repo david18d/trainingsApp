@@ -8,7 +8,7 @@ import { NumField, PainSlider, Ring } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
 import { fingerWarnung, zielText } from '../logic/plan';
-import { berechnePunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
+import { berechnePunkte, planPunkte, stundenPunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
 import { V } from '../variant';
 import {
@@ -107,6 +107,7 @@ export function fortsetzenDraft(s: Session, unit: Unit, exercises: Exercise[], s
     const fertig = ex.messart === 'routen' || done.length >= item.saetze;
     entries[i] = {
       exerciseId: item.exerciseId, sets, werte: { ...(alt.werte ?? {}) },
+      ...(alt.minuten !== undefined ? { minuten: alt.minuten } : {}),
       ...(alt.gefuehl ? { gefuehl: alt.gefuehl } : {}),
       ...(alt.schmerzWert !== undefined ? { schmerzWert: alt.schmerzWert } : {}),
       ...(fertig ? { feedback: alt.schmerzVeraenderung ?? 'gleich' } : {})
@@ -238,12 +239,16 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
     if (saving.current) return;
     saving.current = true;
     const eintraege: Session['eintraege'] = [];
+    const jetzt = Date.now();
     for (const i of activeIdx) {
       const e = draft.entries[i];
       const done = e?.sets.filter((s) => s.done) ?? [];
-      if (!e || e.skipped || done.length === 0) continue;
+      const nachZeit = !!e && !!stundenPunkte(exById(e.exerciseId));
+      const minuten = e && nachZeit ? Math.round(minutenVon(e, jetzt)) : 0;
+      if (!e || e.skipped || (done.length === 0 && minuten === 0)) continue;
       eintraege.push({
         exerciseId: e.exerciseId,
+        ...(nachZeit ? { minuten } : {}),
         saetze: done.map(({ wdh, sekunden, gewicht, werte }) => ({ wdh, sekunden, gewicht, ...(werte && Object.keys(werte).length ? { werte } : {}) })),
         schmerzVeraenderung: e.feedback ?? 'gleich',
         schmerzWert: e.schmerzWert,
@@ -461,12 +466,20 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
         </details>
       </div>
 
+      {draft.phase === 'sets' && isRouten && stundenPunkte(ex) && (
+        <ZeitKarte entry={entry} ex={ex}
+          onStart={() => update((d) => { d.entries[d.current].laeuftSeit = Date.now(); return d; })}
+          onStop={() => update((d) => { const e = d.entries[d.current]; e.minuten = minutenVon(e, Date.now()); delete e.laeuftSeit; return d; })}
+          onAendern={(delta) => update((d) => { const e = d.entries[d.current]; const jetzt = Date.now(); e.minuten = Math.max(0, minutenVon(e, jetzt) + delta); if (e.laeuftSeit) e.laeuftSeit = jetzt; return d; })} />
+      )}
+
       {draft.phase === 'sets' && isRouten && (
         <RoutenView entry={entry} ex={ex} schwelle={settings.schwelleUebungPausieren}
           onAdd={(werte) => update((d) => { d.entries[d.current].sets.push({ done: true, werte }); return d; })}
           onRemoveLast={() => update((d) => { d.entries[d.current].sets.pop(); return d; })}
           onFinish={() => update((d) => {
             const e = d.entries[d.current];
+            if (e.laeuftSeit) { e.minuten = minutenVon(e, Date.now()); delete e.laeuftSeit; }
             const werte = e.sets.map((s) => Number(s.werte?.schmerz ?? 0));
             if (V.schmerz && werte.length) e.schmerzWert = Math.max(...werte);
             d.phase = 'feedback';
@@ -668,9 +681,7 @@ function StartView({ unit, units, sessions, exById, activeIdx, onStart }: {
       </div>
 
       <>
-          <PunkteVorschau punkte={berechnePunkte(unit.items.filter((_, i) => activeIdx.includes(i)).map((it) => ({
-            exerciseId: it.exerciseId, schmerzVeraenderung: 'gleich', saetze: Array.from({ length: it.saetze }, () => ({}))
-          })), unit.items.map((it) => exById(it.exerciseId)).filter((e): e is Exercise => !!e))} />
+          <PunkteVorschau punkte={planPunkte(unit.items.filter((_, i) => activeIdx.includes(i)), unit.items.map((it) => exById(it.exerciseId)).filter((e): e is Exercise => !!e))} />
           {unit.hinweis && <p className="notice peach">{unit.hinweis}</p>}
           {finger && <p className="notice warn" role="status">{finger}</p>}
 
@@ -782,6 +793,53 @@ function AbschlussView({ id, settings, checked, onToggle, onDone }: {
   );
 }
 
+/** Minuten einer Übung nach Zeit, inklusive laufender Uhr. */
+function minutenVon(e: DraftEntry, jetzt: number): number {
+  return Math.max(0, (e.minuten ?? 0) + (e.laeuftSeit ? (jetzt - e.laeuftSeit) / 60000 : 0));
+}
+
+/** Uhr für Boulder-, Routen- und Board-Sessions: Punkte nach Zeit. */
+function ZeitKarte({ entry, ex, onStart, onStop, onAendern }: {
+  entry: DraftEntry; ex: Exercise; onStart: () => void; onStop: () => void; onAendern: (delta: number) => void;
+}) {
+  const [jetzt, setJetzt] = useState(Date.now());
+  const laeuft = !!entry.laeuftSeit;
+  useEffect(() => {
+    if (!laeuft) return;
+    const t = setInterval(() => setJetzt(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [laeuft]);
+  const min = minutenVon(entry, laeuft ? jetzt : Date.now());
+  const ganz = Math.floor(min);
+  const sek = Math.floor((min - ganz) * 60);
+  const proStunde = stundenPunkte(ex)!;
+  const punkte = Object.entries(proStunde).filter(([, v]) => v > 0).map(([k, v]) => [k, Math.round((v * Math.round(min)) / 60 * 2) / 2] as const);
+  return (
+    <section className="card stack" style={{ gap: 12 }} aria-label="Session-Zeit">
+      <div className="spread" style={{ alignItems: 'flex-end' }}>
+        <span className="stack" style={{ gap: 2 }}>
+          <span className="eyebrow">Session-Zeit</span>
+          <span className="display" style={{ fontWeight: 800, fontSize: 44, lineHeight: 1 }}>{ganz}<span className="muted" style={{ fontSize: 20 }}> min</span>{laeuft && <span className="muted" style={{ fontSize: 20 }}> {String(sek).padStart(2, '0')} s</span>}</span>
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="icon-btn" aria-label="5 Minuten weniger" onClick={() => onAendern(-5)}>−5</button>
+          <button className="icon-btn" aria-label="5 Minuten mehr" onClick={() => onAendern(5)}>+5</button>
+        </span>
+      </div>
+      <button className={laeuft ? 'btn secondary' : 'btn'} onClick={laeuft ? onStop : onStart}>{laeuft ? 'Uhr anhalten' : min > 0 ? 'Uhr weiterlaufen lassen' : 'Session starten'}</button>
+      <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {punkte.map(([k, v]) => (
+          <span key={k} className="punkte-chip" style={{ background: PUNKTE_HELL[k], color: PUNKTE_FARBE[k], padding: '2px 8px', fontSize: 12 }}>
+            <Icon name={PUNKTE_ICON[k]} size={13} stroke={2.4} />+{fmtPunkte(v)}
+          </span>
+        ))}
+        <span className="small muted">Punkte nach Zeit · 1 Stunde = {Object.entries(proStunde).filter(([, v]) => v > 0).map(([k, v]) => `${fmtPunkte(v)} ${PUNKTE_NAME[k]}`).join(', ')}</span>
+      </span>
+      <span className="small muted">Boulder eintragen ist freiwillig und bringt keine Extra-Punkte.</span>
+    </section>
+  );
+}
+
 function RoutenView({ entry, ex, schwelle, onAdd, onRemoveLast, onFinish, onSkip }: {
   entry: DraftEntry; ex: Exercise; schwelle: number; onAdd: (werte: Record<string, ParamWert>) => void; onRemoveLast: () => void; onFinish: () => void; onSkip: () => void;
 }) {
@@ -797,6 +855,7 @@ function GradView({ entry, ex, onAdd, onRemoveLast, onFinish, onSkip }: {
   const route = /route/i.test(ex.name);
   const [top, setTop] = useState(true);
   const tops = entry.sets.filter((s) => s.werte?.top !== 'nein').length;
+  const hatZeit = (entry.minuten ?? 0) > 0 || !!entry.laeuftSeit;
   return (
     <div className="stack" style={{ gap: 14, flex: 1 }}>
       <section className="card spread" style={{ gap: 4 }}>
@@ -838,8 +897,8 @@ function GradView({ entry, ex, onAdd, onRemoveLast, onFinish, onSkip }: {
       )}
 
       <div className="stack" style={{ marginTop: 'auto' }}>
-        <button className="btn secondary" disabled={entry.sets.length === 0} onClick={onFinish}>Fertig</button>
-        {entry.sets.length === 0 && <button className="btn ghost" onClick={onSkip}>Heute auslassen</button>}
+        <button className="btn secondary" disabled={entry.sets.length === 0 && !hatZeit} onClick={onFinish}>Fertig</button>
+        {entry.sets.length === 0 && !hatZeit && <button className="btn ghost" onClick={onSkip}>Heute auslassen</button>}
       </div>
     </div>
   );
