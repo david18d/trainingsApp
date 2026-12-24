@@ -8,7 +8,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 ## Arbeitsweise
 
 - Antworten, UI-Texte, Kommentare und Commits auf Deutsch, kurz und einfach. In der UI keine Technikbegriffe.
-- `main` ist der aktuelle Stand. **Jeder Push auf `main` geht sofort live**, also nur auf Ansage pushen.
+- `main` ist der aktuelle Stand. **Jeder Push auf `main` geht sofort live.** Fertige, geprüfte Änderungen direkt pushen, ohne nachzufragen.
 - Vor dem Push: `npm test` und `npm run build`. Der Build prüft auch die Typen, ungenutzte Importe sind Fehler.
 - Commits beginnen mit `LOCKED: `.
 - Für neue Regeln und Berechnungen einen Test ergänzen (`*.test.ts` neben dem Code).
@@ -25,7 +25,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 ## Android-App
 
 - Web und Android entstehen aus demselben Code. Ein Push auf `main` aktualisiert beides: die Web-Version sofort, die APK nach ein paar Minuten.
-- Neueste APK: https://github.com/david18d/trainingsApp/releases/download/android/LOCKED.apk. Nach Änderungen warten, bis der Lauf „Android-APK“ grün ist, die APK von dort laden und auf Wunsch in den Chat schicken. Nicht selbst signieren.
+- Neueste APK: https://github.com/david18d/trainingsApp/releases/download/android/LOCKED.apk. Nach Änderungen warten, bis der Lauf „Android-APK“ grün ist, die APK von dort laden und direkt in den Chat schicken. Nicht selbst signieren.
 - Installiert wird von Hand über die alte Version, die Daten bleiben dabei erhalten.
 - Web und App haben getrennte Daten. Umzug nur über „Sichern“ und „Sicherung wiederherstellen“.
 - Der Schlüssel liegt in den Actions-Secrets `ANDROID_KEYSTORE_BASE64` und `ANDROID_KEYSTORE_PASSWORD` (nicht Codespaces). Das Repo ist öffentlich: Schlüssel und Passwort nie committen. Fehlen die Secrets, ist der Lauf trotzdem grün, legt aber keine APK ab.
