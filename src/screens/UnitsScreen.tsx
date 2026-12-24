@@ -12,7 +12,7 @@ import { Icon } from '../components/Icon';
 import { ScreenHeader, Stepper } from '../components/ui';
 import type { Exercise, Unit, UnitItem } from '../types';
 import { V } from '../variant';
-import { GRUPPEN } from '../variants/locked/units';
+import { GRUPPEN, gruppenText, gruppenVon, gruppeUmschalten } from '../variants/locked/units';
 
 export function UnitsScreen() {
   const app = useApp();
@@ -45,18 +45,16 @@ export function UnitsScreen() {
   return <Katalog karten={karten} units={units} exercises={exercises} copy={copy} createEmpty={createEmpty} />;
 }
 
-const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
-
 /** Trainings-Katalog als kompakte Liste oder als Karten; Antippen zeigt die Übungen. */
 function Katalog({ karten, units, exercises, copy, createEmpty }: { karten: boolean; units: Unit[]; exercises: Exercise[]; copy: (u: Unit) => void; createEmpty: () => void }) {
   const app = useApp();
   const favs = units.filter((u) => u.inRotation).length;
   const [filter, setFilter] = useState<string>(() => (favs > 0 ? 'fav' : 'alle'));
   const [offen, setOffen] = useState<string | null>(null);
-  const gruppeVon = (u: Unit) => (GRUPPEN_NAME[u.gruppe ?? ''] ? u.gruppe! : 'eigene');
-  // „Eigene“ zeigt alle eigenen Trainings, auch die mit Kategorie; unter „Alle“ steht jedes nur einmal
-  const inGruppe = (u: Unit, id: string) => gruppeVon(u) === id || (id === 'eigene' && filter === 'eigene' && !u.vordefiniert);
-  const gruppen = [{ id: 'eigene', name: 'Eigene' }, ...GRUPPEN].filter((g) => units.some((u) => gruppeVon(u) === g.id || (g.id === 'eigene' && !u.vordefiniert)));
+  const gruppeVon = (u: Unit) => gruppenVon(u)[0] ?? 'eigene';
+  // Ein Training steht in jeder seiner Kategorien, eigene immer auch unter „Eigene“; unter „Alle“ nur einmal, bei der ersten Kategorie
+  const inGruppe = (u: Unit, id: string) => gruppeVon(u) === id || (filter !== 'alle' && (gruppenVon(u).includes(id) || (id === 'eigene' && !u.vordefiniert)));
+  const gruppen = [{ id: 'eigene', name: 'Eigene' }, ...GRUPPEN].filter((g) => units.some((u) => gruppeVon(u) === g.id || gruppenVon(u).includes(g.id) || (g.id === 'eigene' && !u.vordefiniert)));
   const filterChips = [{ id: 'fav', name: 'Favoriten' }, { id: 'alle', name: 'Alle' }, ...gruppen];
   const abschnitte = filter === 'fav'
     ? [{ id: 'fav', name: '', liste: units.filter((u) => u.inRotation) }]
@@ -68,7 +66,7 @@ function Katalog({ karten, units, exercises, copy, createEmpty }: { karten: bool
       <Icon name="star" size={22} filled={u.inRotation} />
     </button>
   );
-  const meta = (u: Unit) => <>{!u.vordefiniert && gruppeVon(u) !== 'eigene' ? 'Eigenes · ' : ''}{u.dauerMin ? `${u.dauerMin} min · ` : ''}{u.items.length} {u.items.length === 1 ? 'Übung' : 'Übungen'} <span className={offen === u.id ? 'pfeil auf' : 'pfeil'} style={{ display: 'inline-flex', verticalAlign: '-1px' }}><Icon name="chevron" size={11} /></span></>;
+  const meta = (u: Unit) => <>{!u.vordefiniert && gruppeVon(u) !== 'eigene' ? 'Eigenes · ' : ''}{gruppenVon(u).length > 1 ? `${gruppenText(u)} · ` : ''}{u.dauerMin ? `${u.dauerMin} min · ` : ''}{u.items.length} {u.items.length === 1 ? 'Übung' : 'Übungen'} <span className={offen === u.id ? 'pfeil auf' : 'pfeil'} style={{ display: 'inline-flex', verticalAlign: '-1px' }}><Icon name="chevron" size={11} /></span></>;
   const aendern = (u: Unit) => (u.vordefiniert
     ? <button className="btn small secondary" style={{ width: '100%' }} onClick={() => copy(u)}><Icon name="copy" size={18} /> Kopieren und anpassen</button>
     : (
@@ -181,14 +179,14 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
         <NameInput initial={unit.name} onSave={(name) => save({ name })} />
       </div>
       <div className="field">
-        <span className="label">Kategorie</span>
-        <div className="grid3" style={{ gap: 6 }} role="group" aria-label="Kategorie">
+        <span className="label">Kategorien</span>
+        <div className="grid3" style={{ gap: 6 }} role="group" aria-label="Kategorien">
           {GRUPPEN.map((g) => (
-            <button key={g.id} className="chip" style={{ fontSize: 13, padding: '0 4px' }} aria-pressed={unit.gruppe === g.id}
-              onClick={() => save({ gruppe: unit.gruppe === g.id ? 'eigene' : g.id })}>{g.name}</button>
+            <button key={g.id} className="chip" style={{ fontSize: 13, padding: '0 4px' }} aria-pressed={gruppenVon(unit).includes(g.id)}
+              onClick={() => save(gruppeUmschalten(unit, g.id))}>{g.name}</button>
           ))}
         </div>
-        <span className="small muted">Dein Training steht dann bei den Trainings dieser Kategorie. Nochmal antippen nimmt es wieder raus.</span>
+        <span className="small muted">Du kannst mehrere wählen. Dein Training steht dann in jeder davon. Nochmal antippen nimmt es wieder raus.</span>
       </div>
 
       <div className="stack">

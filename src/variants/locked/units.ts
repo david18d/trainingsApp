@@ -45,7 +45,7 @@ const KATALOG: U[] = [
     items: [EINKL, i('boulder_triples', 5, { zielWdh: 3, zielHinweis: '3 Durchstiege', satzPauseSekunden: 240 })] },
   { id: 'l_4x4', gruppe: 'wand', name: '4×4', dauerMin: 45, keinZirkel: true,
     items: [EINKL, i('vier_mal_vier', 4, { zielWdh: 4, zielHinweis: '4 Boulder', satzPauseSekunden: 240 })] },
-  { id: 'l_board', gruppe: 'wand', name: 'Board-Session', dauerMin: 75, keinZirkel: true,
+  { id: 'l_board', gruppe: 'wand', gruppen: ['wand', 'finger', 'core'], name: 'Board-Session', dauerMin: 75, keinZirkel: true,
     items: [EINKL, i('board_session', 0, { zielMinuten: 60, zielHinweis: 'Benchmarks + Projekte' })] },
   { id: 'l_projekt', gruppe: 'wand', name: 'Projekt-Session', dauerMin: 90, keinZirkel: true,
     items: [EINKL, i('projekt', 0, { zielMinuten: 75, zielHinweis: 'Züge lösen, dann verbinden' })] },
@@ -123,3 +123,19 @@ export const GRUPPEN: { id: string; name: string }[] = [
   { id: 'mobility', name: 'Mobility' },
   { id: 'kombi', name: 'Kombis' }
 ];
+
+const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
+
+/** Alle Kategorien eines Trainings, die erste zuerst. Leer, wenn es keine hat. */
+export function gruppenVon(u: Pick<Unit, 'gruppe' | 'gruppen'>): string[] {
+  return (u.gruppen ?? [u.gruppe ?? '']).filter((id) => GRUPPEN_NAME[id]);
+}
+
+export const gruppenText = (u: Pick<Unit, 'gruppe' | 'gruppen'>): string => gruppenVon(u).map((id) => GRUPPEN_NAME[id]).join(' + ');
+
+/** Kategorie dazunehmen oder wieder herausnehmen */
+export function gruppeUmschalten(u: Pick<Unit, 'gruppe' | 'gruppen'>, id: string): { gruppe: string; gruppen: string[] } {
+  const alt = gruppenVon(u);
+  const gruppen = alt.includes(id) ? alt.filter((g) => g !== id) : [...alt, id];
+  return { gruppe: gruppen[0] ?? 'eigene', gruppen };
+}

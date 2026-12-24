@@ -82,6 +82,8 @@ export interface Unit {
   inRotation: boolean;
   /** Gruppe im Trainings-Katalog (LOCKED), z. B. finger */
   gruppe?: string;
+  /** Mehrere Gruppen; die erste ist gleich `gruppe`. Fehlt bei Trainings mit nur einer. */
+  gruppen?: string[];
   abschluss?: AbschlussId;
   /** Hinweis beim Start der Einheit */
   hinweis?: string;

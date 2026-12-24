@@ -8,13 +8,11 @@ import { PunkteDiagramm } from '../components/Punkte';
 import { dayKey, weekStart } from '../logic/dates';
 import { planPunkte, fmtPunkte, gesamtPunkte, levelInfo, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME, summe, wochenPunkte } from '../logic/points';
 import { formatTestWert, testVerlauf } from '../logic/tests';
-import { GRUPPEN } from '../variants/locked/units';
+import { gruppenText } from '../variants/locked/units';
 import { V } from '../variant';
 import type { Exercise, Unit } from '../types';
 import { Sparkline } from './TestsScreen';
 import { UebungenListe } from '../components/UebungenListe';
-
-const GRUPPEN_NAME: Record<string, string> = Object.fromEntries(GRUPPEN.map((g) => [g.id, g.name]));
 
 /** Punkte, die ein Training höchstens bringt (alle Sätze erledigt). */
 function unitPunkte(u: Unit, exercises: Exercise[]) {
@@ -102,7 +100,7 @@ export function KategorieScreen({ art }: { art: string }) {
           <div className="spread" style={{ gap: 10 }}>
             <div style={{ minWidth: 0, flex: 1, cursor: 'pointer' }} role="button" tabIndex={0} aria-expanded={auf} aria-label={`Übungen von ${u.name}`}
               onClick={() => setOffenesTraining(auf ? null : u.id)}>
-              <span className="eyebrow">{GRUPPEN_NAME[u.gruppe ?? ''] ?? 'Eigenes'}{u.dauerMin ? ` · ${u.dauerMin} min` : ''}</span>
+              <span className="eyebrow">{gruppenText(u) || 'Eigenes'}{u.dauerMin ? ` · ${u.dauerMin} min` : ''}</span>
               <p className="row" style={{ gap: 6, fontWeight: 700, marginTop: 2 }}>
                 {u.inRotation && <span style={{ color: 'var(--orange)', display: 'flex' }} aria-label="Favorit"><Icon name="star" size={16} filled /></span>}
                 {u.name}

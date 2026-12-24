@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCKED, LOCKED_TESTS } from './index';
 import { LOCKED_EXERCISES } from './exercises';
-import { LOCKED_UNITS, GRUPPEN } from './units';
+import { LOCKED_UNITS, GRUPPEN, gruppenText, gruppenVon, gruppeUmschalten } from './units';
 import { testWert, besterWert } from '../../logic/tests';
 import { entryScore, formatScore, newPersonalBests } from '../../logic/rules';
 
@@ -21,8 +21,23 @@ describe('LOCKED Daten', () => {
     for (const u of LOCKED_UNITS) {
       expect(u.items.length, u.id).toBeGreaterThan(0);
       expect(gruppen.has(u.gruppe ?? ''), `${u.id} gruppe`).toBe(true);
+      if (u.gruppen) {
+        expect(u.gruppen[0], u.id).toBe(u.gruppe);
+        expect(gruppenVon(u), u.id).toEqual(u.gruppen);
+      }
       for (const it of u.items) expect(ids.has(it.exerciseId), `${u.id} → ${it.exerciseId}`).toBe(true);
     }
+  });
+
+  it('Training kann mehrere Kategorien haben', () => {
+    expect(gruppenVon({ gruppe: 'wand' })).toEqual(['wand']);
+    expect(gruppenVon({ gruppe: 'eigene' })).toEqual([]);
+    const zwei = gruppeUmschalten({ gruppe: 'finger' }, 'core');
+    expect(zwei).toEqual({ gruppe: 'finger', gruppen: ['finger', 'core'] });
+    expect(gruppenText(zwei)).toBe('Finger + Core');
+    const eine = gruppeUmschalten(zwei, 'finger');
+    expect(eine).toEqual({ gruppe: 'core', gruppen: ['core'] });
+    expect(gruppeUmschalten(eine, 'core')).toEqual({ gruppe: 'eigene', gruppen: [] });
   });
 
   it('Mischkategorie teilt Punkte hälftig', () => {
