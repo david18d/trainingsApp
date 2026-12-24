@@ -62,6 +62,8 @@ p { margin: 0; }
   margin: 0 auto;
   min-height: 100dvh;
 }
+/* Streifen hinter Uhr und Akku, damit beim Scrollen nichts darunter durchrutscht */
+body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--cream); z-index: 30; pointer-events: none; }
 .overlay { background: var(--cream); min-height: 100dvh; }
 .overlay > .screen { padding-bottom: calc(var(--safe-bottom) + 28px); }
 .stack { display: flex; flex-direction: column; gap: 10px; }
@@ -161,7 +163,7 @@ textarea.input { min-height: 80px; resize: vertical; }
 .hero svg.deco { position: absolute; right: -16px; top: 18px; opacity: .16; }
 
 /* Celebration */
-.celebrate-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(43,29,20,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.celebrate-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(43,29,20,.45); display: flex; align-items: center; justify-content: center; padding: calc(var(--safe-top) + 24px) 24px calc(var(--safe-bottom) + 24px); }
 .celebrate {
   background: var(--card); border-radius: 28px; padding: 28px 22px 20px; width: 100%; max-width: 360px; text-align: center;
   display: flex; flex-direction: column; gap: 12px; align-items: center; animation: pop .45s cubic-bezier(.2,1.4,.4,1);
