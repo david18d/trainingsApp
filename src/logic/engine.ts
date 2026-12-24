@@ -4,6 +4,7 @@ import type { Achievement, Exercise, Session, TestErgebnis } from '../types';
 import { pbAchievementId, type AchievementContext } from './achievements';
 import { V } from '../variant';
 import { besterWert, formatTestWert, testBestwerte, testWert } from './tests';
+import { planeMitteilungen } from '../mitteilungen';
 import { dayKey, daysBetween, weekStart } from './dates';
 import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_ICON, PUNKTE_NAME } from './points';
 import {
@@ -88,6 +89,7 @@ export async function refresh(): Promise<Celebration[]> {
       if (a) celebrations.push({ titel: a.titel, text: a.beschreibung, icon: a.icon });
     }
   }
+  planeMitteilungen();
   return celebrations;
 }
 

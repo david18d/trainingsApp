@@ -161,6 +161,10 @@ export interface Settings {
   schwelleRuhetag: number;
   letztesBackup?: string;
   backupErinnerungTage: number;
+  /** Mitteilungen (nur Android-App) und ihre Uhrzeit als volle Stunde */
+  trainingErinnern?: boolean;
+  sichernErinnern?: boolean;
+  erinnerungStunde?: number;
   jokerProMonat: number;
   /** Tag der ersten Nutzung, YYYY-MM-DD */
   startDatum: string;

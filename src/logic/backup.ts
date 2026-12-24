@@ -1,5 +1,6 @@
 import { ALL_TABLES, db } from '../db';
 import { dayKey } from './dates';
+import { planeMitteilungen } from '../mitteilungen';
 import { istAndroidApp, teileDatei } from '../native';
 import { V } from '../variant';
 
@@ -41,6 +42,7 @@ export async function shareBackup(): Promise<boolean> {
     herunterladen(file);
   }
   await db.settings.update('main', { letztesBackup: new Date().toISOString() });
+  planeMitteilungen();
   return true;
 }
 

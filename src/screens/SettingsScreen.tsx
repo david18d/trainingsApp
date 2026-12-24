@@ -3,12 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useApp } from '../app-context';
 import { db, werkseinstellungen, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
-import { Segmente, Stepper } from '../components/ui';
+import { Segmente, Stepper, Switch } from '../components/ui';
 import type { Settings } from '../types';
 import { formatLong, dayKey } from '../logic/dates';
 import { readBackup, restoreBackup, RestoreError, shareBackup } from '../logic/backup';
 import { refresh } from '../logic/engine';
-import { istAndroidApp } from '../native';
+import { ERINNERUNG_STUNDE } from '../logic/erinnerungen';
+import { istAndroidApp, mitteilungenErlauben } from '../native';
 import { V } from '../variant';
 
 const START_TEXT = {
@@ -37,6 +38,14 @@ export function SettingsScreen() {
       <Stepper label={label} value={wert} min={min} max={max} step={step} onChange={onChange} />
     </div>
   );
+
+  const setErinnern = async (feld: 'trainingErinnern' | 'sichernErinnern', an: boolean) => {
+    if (an && !(await mitteilungenErlauben().catch(() => false))) {
+      app.toast('Erlaube LOCKED zuerst Mitteilungen in den Handy-Einstellungen.');
+      return;
+    }
+    await set({ [feld]: an });
+  };
 
   const doBackup = async () => {
     setBusy(true);
@@ -108,6 +117,24 @@ export function SettingsScreen() {
           </div>
         </div>
       </section>
+
+      {istAndroidApp && (
+        <section className="stack" style={{ gap: 8 }}>
+          <span className="eyebrow">Mitteilungen</span>
+          <div className="card stack" style={{ gap: 18 }}>
+            <Switch label="Ans Training erinnern" hint="Wenn du ab heute jeden Tag trainieren musst, um dein Wochenziel zu schaffen"
+              checked={!!settings.trainingErinnern} onChange={(v) => setErinnern('trainingErinnern', v)} />
+            <Switch label="Ans Sichern erinnern" hint={`Nach ${settings.backupErinnerungTage} Tagen, einstellbar unter „Deine Daten“`}
+              checked={!!settings.sichernErinnern} onChange={(v) => setErinnern('sichernErinnern', v)} />
+            {(settings.trainingErinnern || settings.sichernErinnern) && (
+              <div className="spread">
+                <span className="label">Uhrzeit (volle Stunde)</span>
+                <Stepper label="Uhrzeit" value={settings.erinnerungStunde ?? ERINNERUNG_STUNDE} min={6} max={22} onChange={(v) => set({ erinnerungStunde: v })} />
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="stack" style={{ gap: 8 }}>
         <span className="eyebrow">Deine Daten</span>

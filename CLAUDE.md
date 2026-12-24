@@ -20,6 +20,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 - `src/variants/locked/`: Inhalte von LOCKED (Übungen, Trainings, Tests, Erfolge, Punkte-Faktoren).
 - `src/db.ts`: Datenbank, Vorlagen anlegen und aktualisieren.
 - `src/native.ts`: Unterschiede der Android-App (Capacitor, `android/`): Zurück-Taste, Teilen, Bildschirm anlassen.
+- `src/mitteilungen.ts`: plant die Mitteilungen der Android-App bei jedem `refresh()` neu. Wann sie kommen, steht in `src/logic/erinnerungen.ts`.
 - `src/styles.css`: Farben als CSS-Variablen, LOCKED-Stil unter `:root[data-app='locked']`.
 
 ## Android-App

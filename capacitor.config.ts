@@ -8,7 +8,8 @@ const config: CapacitorConfig = {
   webDir: 'dist-android',
   backgroundColor: '#0B0D0E',
   plugins: {
-    SystemBars: { insetsHandling: 'css', style: 'DARK' }
+    SystemBars: { insetsHandling: 'css', style: 'DARK' },
+    LocalNotifications: { smallIcon: 'ic_stat_schloss', iconColor: '#C8F03C' }
   }
 };
 

@@ -4,9 +4,10 @@ import { useApp } from '../app-context';
 import { db, withDefaults } from '../db';
 import { Icon } from '../components/Icon';
 import { PunkteBalken, PunkteChips } from '../components/Punkte';
-import { dayKey, daysBetween, formatMinuten, formatShort, weekStart } from '../logic/dates';
+import { dayKey, formatMinuten, formatShort, weekStart } from '../logic/dates';
 import { computeStreak, nextUnit, sessionDay, sessionsInWeek } from '../logic/rules';
 import { shareBackup } from '../logic/backup';
+import { sichernFaelligAm } from '../logic/erinnerungen';
 import { fingerWarnung } from '../logic/plan';
 import { formatTestWert, testVerlauf } from '../logic/tests';
 import { fmtPunkte, gesamtPunkte, levelInfo, planPunkte, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_NAME, punkteVerlauf, sessionPunkte, summe, wochenPunkte } from '../logic/points';
@@ -39,9 +40,8 @@ export function LockedStartScreen() {
   const finger = next?.fingerEinheit ? fingerWarnung(units, sessions).text : null;
   const draft = offenerDraft();
   const offen = draft ? (draft.unitId === FREI ? freiesTraining() : units.find((u) => u.id === draft.unitId)) : undefined;
-  const backupDue = settings.letztesBackup
-    ? daysBetween(dayKey(new Date(settings.letztesBackup)), today) >= settings.backupErinnerungTage
-    : sessions.length > 0 && daysBetween(settings.startDatum, today) >= settings.backupErinnerungTage;
+  const faellig = sichernFaelligAm(settings, sessions);
+  const backupDue = faellig !== null && today >= faellig;
 
   const andereFavoriten = units.filter((u) => u.inRotation && u.id !== next?.id && u.id !== offen?.id);
   const letztes = [...sessions].sort((a, b) => b.datum.localeCompare(a.datum))[0];
