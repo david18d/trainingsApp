@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LOCKED, LOCKED_TESTS } from './index';
 import { LOCKED_EXERCISES } from './exercises';
 import { LOCKED_UNITS, GRUPPEN, gruppenText, gruppenVon, gruppeUmschalten } from './units';
+import { planPunkte, summe } from '../../logic/points';
 import { testWert, besterWert } from '../../logic/tests';
 import { entryScore, formatScore, newPersonalBests } from '../../logic/rules';
 
@@ -26,6 +27,14 @@ describe('LOCKED Daten', () => {
         expect(gruppenVon(u), u.id).toEqual(u.gruppen);
       }
       for (const it of u.items) expect(ids.has(it.exerciseId), `${u.id} → ${it.exerciseId}`).toBe(true);
+    }
+  });
+
+  it('Vorlagen stehen in jeder Kategorie mit mindestens 15 % der Punkte', () => {
+    for (const u of LOCKED_UNITS) {
+      const p = planPunkte(u.items, LOCKED_EXERCISES.map((e) => ({ ...e, vordefiniert: true, pausiert: false })));
+      const erwartet = Object.keys(p).filter((k) => p[k] / summe(p) >= 0.15);
+      expect(gruppenVon(u).filter((g) => g !== 'kombi').sort(), u.id).toEqual(erwartet.sort());
     }
   });
 
@@ -80,7 +89,7 @@ describe('Bestleistung nach Hantel getrennt', () => {
 
 describe('Punkte nach Zeit', () => {
   it('12 pro Stunde × Faktor, Board verteilt auf vier Kategorien', async () => {
-    const { eintragPunkte, planPunkte } = await import('../../logic/points');
+    const { eintragPunkte } = await import('../../logic/points');
     const ex = (id: string) => ({ ...LOCKED_EXERCISES.find((e) => e.id === id)!, vordefiniert: true, pausiert: false });
     const eintrag = (id: string, minuten?: number, n = 0) => ({ exerciseId: id, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})), ...(minuten !== undefined ? { minuten } : {}) });
     expect(eintragPunkte(eintrag('board_session', 60, 30), ex('board_session'))).toMatchObject({ wand: 6, finger: 4.75, zug: 3.5, core: 3.5, anta: 0, mobility: 0 });
