@@ -164,8 +164,8 @@ export function LineChart({ points, max, unit, emptyText, color = 'var(--orange)
   max?: number; unit?: string; emptyText: string; color?: string; height?: number;
 }) {
   if (points.length === 0) return <p className="muted" style={{ padding: '24px 0', textAlign: 'center' }}>{emptyText}</p>;
-  const W = 340, H = height, padL = 30, padR = 18, padT = 12, padB = 26;
   const top = max ?? Math.max(...points.map((p) => p.value), 1) * 1.15;
+  const W = 340, H = height, padL = top >= 1000 ? 42 : 30, padR = 18, padT = 12, padB = 26;
   const x = (i: number) => padL + (points.length === 1 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (points.length - 1));
   const y = (v: number) => padT + (1 - v / top) * (H - padT - padB);
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`).join(' ');

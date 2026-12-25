@@ -43,6 +43,8 @@ export interface Exercise {
   kategorieGeaendert?: boolean;
   /** Parameter-Auswahl selbst geändert */
   parameterGeaendert?: boolean;
+  /** Stern: steht unter Fortschritt bei den Favoriten */
+  favorit?: boolean;
   /** Gelöscht, bleibt nur für den Verlauf erhalten */
   geloescht?: boolean;
   intensitaet?: Intensitaet;

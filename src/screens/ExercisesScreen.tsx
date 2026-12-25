@@ -7,7 +7,7 @@ import { ExerciseList } from '../components/ExerciseList';
 import { IntensitaetBalken, IntensitaetWahl } from '../components/Intensitaet';
 import { KategorieText } from '../components/Punkte';
 import { KategorieKnoepfe, MESSARTEN } from '../components/UebungWahl';
-import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
+import { bestwerte, MassWahl, UebungsFortschritt, UebungStern, useMass } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
 import { MESSART_NAME, type Exercise, type Intensitaet, type Kategorie, type Messart, type ParamDef } from '../types';
@@ -33,6 +33,8 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
   const app = useApp();
   const existing = useLiveQuery(async (): Promise<Exercise | null> => (id ? (await db.exercises.get(id)) ?? null : null), [id]);
   const trainiert = useLiveQuery(async () => (id ? (await db.sessions.orderBy('datum').toArray()).filter((s) => s.eintraege.some((e) => e.exerciseId === id)) : []), [id]) ?? [];
+  const koerpergewicht = useLiveQuery(async () => (await db.settings.get('main'))?.koerpergewicht, []);
+  const [mass, setMass] = useMass();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState<Exercise | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -48,8 +50,9 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
   const fortschritt = id && trainiert.length > 0 && (
     <section className="card stack">
       <h2>Dein Fortschritt</h2>
-      <p className="small">{bestwerte(form, trainiert).map((b) => `Bestwert${b.hantel ? ` ${b.hantel}` : ''}: ${b.text}`).join(' · ')}</p>
-      <UebungsFortschritt ex={form} sessions={trainiert} />
+      <MassWahl wert={mass} onChange={setMass} />
+      <p className="small">{bestwerte(form, trainiert, mass, koerpergewicht).map((b) => `Bestwert${b.hantel ? ` ${b.hantel}` : ''}: ${b.text}`).join(' · ')}</p>
+      <UebungsFortschritt ex={form} sessions={trainiert} mass={mass} koerpergewicht={koerpergewicht} />
     </section>
   );
   const set = (p: Partial<Exercise>) => {
@@ -84,7 +87,8 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
 
   return (
     <div className="screen">
-      <ScreenHeader title={id ? form.name || 'Übung' : 'Neue Übung'} onBack={app.pop} />
+      <ScreenHeader title={id ? form.name || 'Übung' : 'Neue Übung'} onBack={app.pop}
+        right={existing && <UebungStern ex={form} onChange={(favorit) => setForm({ ...form, favorit })} />} />
 
       {readOnly ? (
         <>

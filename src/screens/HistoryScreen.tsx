@@ -12,7 +12,7 @@ import { addDays, dayKey, formatMinuten, formatShort, weekStart } from '../logic
 import { sessionDay } from '../logic/rules';
 import { fmtPunkte, sessionPunkte, summe, wochenPunkte } from '../logic/points';
 import { PunkteDiagramm, PunkteChips } from '../components/Punkte';
-import { bestwerte, UebungsFortschritt } from '../components/UebungsFortschritt';
+import { bestwerte, MassWahl, UebungsFortschritt, UebungStern, useMass } from '../components/UebungsFortschritt';
 import { TestsListe } from './TestsScreen';
 import { ErfolgeListe } from './AchievementsScreen';
 import { V } from '../variant';
@@ -29,10 +29,10 @@ type Bereich = (typeof BEREICHE)[number]['id'];
 export function HistoryScreen() {
   const [bereich, setBereich] = useState<Bereich>('trainings');
   const data = useLiveQuery(async () => {
-    const [sessions, weeks, units, exercises] = await Promise.all([
-      db.sessions.orderBy('datum').toArray(), db.weekStatus.toArray(), db.units.toArray(), db.exercises.toArray()
+    const [sessions, weeks, units, exercises, settings] = await Promise.all([
+      db.sessions.orderBy('datum').toArray(), db.weekStatus.toArray(), db.units.toArray(), db.exercises.toArray(), db.settings.get('main')
     ]);
-    return { sessions, weeks, units, exercises };
+    return { sessions, weeks, units, exercises, koerpergewicht: settings?.koerpergewicht };
   }, []);
   if (!data) return <div className="screen" />;
   return (
@@ -40,7 +40,7 @@ export function HistoryScreen() {
       <h1>Verlauf</h1>
       <Segmente label="Bereich" optionen={BEREICHE} wert={bereich} onChange={(b) => { setBereich(b); window.scrollTo(0, 0); }} />
       {bereich === 'trainings' && <TrainingsVerlauf {...data} />}
-      {bereich === 'fortschritt' && <Fortschritt sessions={data.sessions} exercises={data.exercises} />}
+      {bereich === 'fortschritt' && <Fortschritt sessions={data.sessions} exercises={data.exercises} koerpergewicht={data.koerpergewicht} />}
       {bereich === 'tests' && <TestsListe />}
       {bereich === 'erfolge' && <ErfolgeListe />}
     </div>
@@ -97,34 +97,51 @@ function TrainingsVerlauf({ sessions, weeks, units, exercises }: { sessions: Ses
   );
 }
 
-/** Alle schon trainierten Übungen mit Bestwert; Antippen zeigt die Kurve. */
-function Fortschritt({ sessions, exercises }: { sessions: Session[]; exercises: Exercise[] }) {
+/** Übungen mit Bestwert, Favoriten oder alle trainierten; Antippen zeigt die Kurve. */
+function Fortschritt({ sessions, exercises, koerpergewicht }: { sessions: Session[]; exercises: Exercise[]; koerpergewicht?: number }) {
   const [offen, setOffen] = useState<string | null>(null);
+  const [mass, setMass] = useMass();
+  const [filter, setFilter] = useState<'fav' | 'alle'>(() => (exercises.some((e) => e.favorit) ? 'fav' : 'alle'));
   const zuletzt = new Map(sessions.flatMap((s) => s.eintraege.map((e) => [e.exerciseId, s.datum] as const)));
-  const trainiert = exercises.filter((e) => zuletzt.has(e.id)).sort((a, b) => zuletzt.get(b.id)!.localeCompare(zuletzt.get(a.id)!) || a.name.localeCompare(b.name, 'de'));
-  if (trainiert.length === 0) return <p className="muted">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>;
+  if (zuletzt.size === 0) return <p className="muted">Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>;
+  // Zuletzt trainierte zuerst; Favoriten stehen auch ohne Training schon da
+  const datum = (e: Exercise) => zuletzt.get(e.id) ?? '';
+  const liste = exercises.filter((e) => (filter === 'fav' ? e.favorit && !e.geloescht : zuletzt.has(e.id)))
+    .sort((a, b) => datum(b).localeCompare(datum(a)) || a.name.localeCompare(b.name, 'de'));
   return (
     <>
-      <p className="small muted">Deine Bestwerte. Tipp eine Übung an, um die Kurve zu sehen.</p>
-      <div className="card liste">
-        {trainiert.map((ex) => {
-          const auf = offen === ex.id;
-          const best = bestwerte(ex, sessions);
-          return (
-            <div key={ex.id}>
-              <button className="zeile" aria-expanded={auf} onClick={() => setOffen(auf ? null : ex.id)}>
-                <span className="grow">
-                  <span className="titel">{ex.name}</span>
-                  {best.length > 1 && <span className="small muted">{best.map((b) => `${b.hantel || 'Ohne Angabe'} ${b.text}`).join(' · ')}</span>}
-                </span>
-                {best.length === 1 && <b className="wert">{best[0].text}</b>}
-                <span className={auf ? 'pfeil auf' : 'pfeil'}><Icon name="chevron" size={16} /></span>
-              </button>
-              {auf && <div style={{ padding: '0 0 14px' }}><UebungsFortschritt ex={ex} sessions={sessions} /></div>}
-            </div>
-          );
-        })}
+      <div className="row" style={{ gap: 6 }}>
+        <button className="chip klein" aria-pressed={filter === 'fav'} onClick={() => setFilter('fav')}>Favoriten</button>
+        <button className="chip klein" aria-pressed={filter === 'alle'} onClick={() => setFilter('alle')}>Alle</button>
       </div>
+      <MassWahl wert={mass} onChange={setMass} />
+      <p className="small muted">{mass === 'gewicht' ? 'Dein bester Satz.' : 'Dein stärkstes Training, alle Sätze zusammen.'} Tipp eine Übung an, um die Kurve zu sehen.</p>
+      {liste.length === 0 && <p className="muted" style={{ fontSize: 15, lineHeight: 1.45 }}>Noch keine Favoriten. Tipp unter „Alle“ auf den Stern bei Übungen, die dir wichtig sind.</p>}
+      {liste.length > 0 && (
+        <div className="card liste">
+          {liste.map((ex) => {
+            const auf = offen === ex.id;
+            const best = bestwerte(ex, sessions, mass, koerpergewicht);
+            return (
+              <div key={ex.id}>
+                <div className="zeile">
+                  <button className="grow blank row" style={{ gap: 8 }} aria-expanded={auf} onClick={() => setOffen(auf ? null : ex.id)}>
+                    <span className="grow" style={{ minWidth: 0 }}>
+                      <span className="titel">{ex.name}</span>
+                      {best.length > 1 && <span className="small muted">{best.map((b) => `${b.hantel || 'Ohne Angabe'} ${b.text}`).join(' · ')}</span>}
+                      {!zuletzt.has(ex.id) && <span className="small muted">Noch nicht trainiert</span>}
+                    </span>
+                    {best.length === 1 && <b className="wert">{best[0].text}</b>}
+                    <span className={auf ? 'pfeil auf' : 'pfeil'}><Icon name="chevron" size={16} /></span>
+                  </button>
+                  <UebungStern ex={ex} />
+                </div>
+                {auf && <div style={{ padding: '0 0 14px' }}><UebungsFortschritt ex={ex} sessions={sessions} mass={mass} koerpergewicht={koerpergewicht} /></div>}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

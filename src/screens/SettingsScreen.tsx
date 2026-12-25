@@ -10,6 +10,7 @@ import { readBackup, restoreBackup, RestoreError, shareBackup } from '../logic/b
 import { refresh } from '../logic/engine';
 import { ERINNERUNG_STUNDE } from '../logic/erinnerungen';
 import { istAndroidApp, mitteilungenErlauben } from '../native';
+import { STANDARD_KOERPERGEWICHT } from '../logic/volumen';
 import { V } from '../variant';
 
 const START_TEXT = {
@@ -92,7 +93,7 @@ export function SettingsScreen() {
         <div className="card liste">
           {row('Wochenziel', 'Trainings pro Woche', settings.wochenziel, (v) => set({ wochenziel: v }), 1, 7)}
           {row('Joker', 'Pro Monat – rettet die Serie in einer Woche ohne Ziel', settings.jokerProMonat, (v) => set({ jokerProMonat: v }), 0, 4)}
-          {row('Körpergewicht', 'In kg, für Tests in % Körpergewicht', settings.koerpergewicht ?? 70, (v) => set({ koerpergewicht: v }), 30, 150, 0.5)}
+          {row('Körpergewicht', 'In kg, für Tests in % Körpergewicht', settings.koerpergewicht ?? STANDARD_KOERPERGEWICHT, (v) => set({ koerpergewicht: v }), 30, 150, 0.5)}
         </div>
       </section>
 
