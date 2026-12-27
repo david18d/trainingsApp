@@ -58,7 +58,7 @@ const KATALOG: U[] = [
     items: [i('routen_pyramide', 0, { zielMinuten: 90, zielHinweis: 'aufsteigend bis Limit und zurück' })] },
   { id: 'l_arc', gruppe: 'wand', name: 'ARC-Ausdauer', dauerMin: 75, keinZirkel: true,
     items: [i('arc', 3, { zielSekunden: 1200, satzPauseSekunden: 300 })] },
-  { id: 'l_power_wand', gruppe: 'wand', gruppen: ['wand', 'zug'], name: 'Power an der Wand', dauerMin: 60, keinZirkel: true,
+  { id: 'l_power_wand', gruppe: 'wand', name: 'Power an der Wand', dauerMin: 60, keinZirkel: true,
     items: [EINKL, i('dyno', 5, { zielWdh: 3, satzPauseSekunden: 120 }), i('ohne_fuesse', 4, { zielWdh: 2, zielHinweis: '2 Boulder', satzPauseSekunden: 180 }),
       i('comp_style', 0, { zielMinuten: 25, zielHinweis: '4–6 Boulder' })] },
 

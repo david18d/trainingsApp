@@ -88,17 +88,22 @@ describe('Bestleistung nach Hantel getrennt', () => {
 });
 
 describe('Punkte nach Zeit', () => {
+  it('beim Klettern hat nur das Board Intensität 5', () => {
+    const stufe5 = LOCKED_EXERCISES.filter((e) => e.kategorie.split('+').includes('wand') && e.intensitaet === 5).map((e) => e.id);
+    expect(stufe5.sort()).toEqual(['board_limit', 'board_session']);
+  });
+
   it('10 pro Stunde × Faktor, Board verteilt auf vier Kategorien', async () => {
     const { eintragPunkte } = await import('../../logic/points');
     const ex = (id: string) => ({ ...LOCKED_EXERCISES.find((e) => e.id === id)!, vordefiniert: true, pausiert: false });
     const eintrag = (id: string, minuten?: number, n = 0) => ({ exerciseId: id, schmerzVeraenderung: 'gleich' as const, saetze: Array.from({ length: n }, () => ({})), ...(minuten !== undefined ? { minuten } : {}) });
     expect(eintragPunkte(eintrag('board_session', 60, 30), ex('board_session'))).toMatchObject({ wand: 5, finger: 4, zug: 3, core: 3, anta: 0, mobility: 0 });
-    expect(eintragPunkte(eintrag('limit_boulder', 120, 12), ex('limit_boulder'))).toMatchObject({ wand: 30, finger: 0, zug: 0 });
+    expect(eintragPunkte(eintrag('limit_boulder', 120, 12), ex('limit_boulder'))).toMatchObject({ wand: 25, finger: 0, zug: 0 });
     expect(eintragPunkte(eintrag('limit_boulder', 60), { ...ex('limit_boulder'), intensitaet: 3 })).toMatchObject({ wand: 10 });
     // ARC: 3 × 20 min bei Stufe 2 = 60 min × 10/h × 0,75
     expect(planPunkte(LOCKED_UNITS.find((u) => u.id === 'l_arc')!.items, [ex('arc')])).toMatchObject({ wand: 7.5 });
     // Einträge ohne Minuten (ältere Trainings) zählen pro Satz
-    expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 9 });
+    expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 7.5 });
     const board = LOCKED_UNITS.find((u) => u.id === 'l_board')!;
     expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ finger: 4, zug: 3, core: 3 });
   });
