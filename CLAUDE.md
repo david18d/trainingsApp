@@ -37,7 +37,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 ## Punkte
 
 - Ein Satz = 1 Punkt × Faktor der Intensität: 1 → 0,5 · 2 → 0,75 · 3 → 1 · 4 → 1,25 · 5 → 1,5 (`satzpunkte.ts`).
-- Bouldern, Routen und Board zählen nach Zeit: 12 Punkte pro Stunde × Faktor. `punkteProStunde` legt beim Board nur die Verteilung auf die Kategorien fest.
+- Bouldern, Routen und Board zählen nach Zeit: 10 Punkte pro Stunde × Faktor, also höchstens 15. `punkteProStunde` legt beim Board nur die Verteilung auf die Kategorien fest.
 - Sätze ab 5 min zählen ebenfalls nach Zeit.
 - Zwei Kategorien teilen sich die Punkte je zur Hälfte. Gerundet wird auf Viertelpunkte.
 - Punkte werden immer mit den aktuellen Faktoren berechnet, Änderungen wirken also **auch auf alte Trainings**. `session.punkte` dient nur als Ersatz, wenn es eine Übung nicht mehr gibt.
