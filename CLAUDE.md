@@ -52,5 +52,5 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 - IDs von Übungen, Trainings und Tests nicht ändern, der Verlauf verweist darauf.
 - Neue Datenfelder optional halten. Ändert sich das Schema, eine neue Dexie-Version in `src/db.ts` anlegen, vorhandene nie umschreiben.
 - Neue Tabellen in `ALL_TABLES` eintragen, sonst fehlen sie in der Sicherung.
-- Eigene Anpassungen an Vorlagen (`kategorieGeaendert`, `intensitaetGeaendert`, `parameterGeaendert`) nicht überschreiben.
+- Eigene Anpassungen an Vorlagen (`kategorieGeaendert`, `intensitaetGeaendert`, `parameterGeaendert`, `textGeaendert`) nicht überschreiben.
 - Bedienung ist fürs Handy: große Tippflächen, kein Hover.

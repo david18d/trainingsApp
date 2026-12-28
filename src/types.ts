@@ -41,6 +41,8 @@ export interface Exercise {
   parameter?: ParamDef[];
   /** Kategorie einer Vorlage selbst geändert – nicht mehr aus den Vorlagen überschreiben */
   kategorieGeaendert?: boolean;
+  /** Name oder Anleitung einer Vorlage selbst geändert */
+  textGeaendert?: boolean;
   /** Parameter-Auswahl selbst geändert */
   parameterGeaendert?: boolean;
   /** Stern: steht unter Fortschritt bei den Favoriten */
@@ -222,7 +224,7 @@ export const MESSART_NAME: Record<Messart, string> = {
   zeit: 'Haltezeit',
   gewicht_wdh: 'Gewicht + Wiederholungen',
   gewicht_zeit: 'Gewicht + Haltezeit',
-  routen: 'Routen'
+  routen: 'Dauer in Minuten'
 };
 
 export const INTENSITAET_NAME: Record<Intensitaet, string> = {

@@ -10,6 +10,7 @@ import { KategorieKnoepfe, MESSARTEN } from '../components/UebungWahl';
 import { bestwerte, MassWahl, UebungsFortschritt, UebungStern, useMass } from '../components/UebungsFortschritt';
 import { ScreenHeader, Switch } from '../components/ui';
 import { PARAM_KATALOG, mainParamIds, paramsOf } from '../logic/params';
+import { nurZeit } from '../logic/plan';
 import { MESSART_NAME, type Exercise, type Intensitaet, type Kategorie, type Messart, type ParamDef } from '../types';
 import { V } from '../variant';
 
@@ -71,7 +72,8 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
     if (!form.name.trim()) return;
     const ids = (ps: ParamDef[] | undefined) => (ps ?? []).map((p) => p.id).sort().join(',');
     const paramGeaendert = !!existing && ids(paramsOf(existing)) !== ids(form.parameter);
-    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, parameterGeaendert: paramGeaendert || existing?.parameterGeaendert, kategorie: form.kategorie, kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert,
+    if (readOnly) await db.exercises.update(form.id, { parameter: form.parameter, parameterGeaendert: paramGeaendert || existing?.parameterGeaendert, kategorie: form.kategorie, name: form.name.trim(), beschreibung: form.beschreibung, textGeaendert: existing?.name !== form.name.trim() || existing?.beschreibung !== form.beschreibung || existing?.textGeaendert,
+      kategorieGeaendert: existing?.kategorie !== form.kategorie || existing?.kategorieGeaendert,
       intensitaet: form.intensitaet, intensitaetGeaendert: existing?.intensitaet !== form.intensitaet || existing?.intensitaetGeaendert });
     else await db.exercises.put({ ...form, name: form.name.trim() });
     app.pop();
@@ -102,8 +104,16 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
           <details className="card klapp">
             <summary>Übung anpassen</summary>
             <div className="stack" style={{ gap: 20, paddingTop: 14 }}>
+              <div className="field">
+                <label htmlFor="ex-name">Name</label>
+                <input id="ex-name" className="input" value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="z. B. Maschinenrudern" />
+              </div>
+              <div className="field">
+                <label htmlFor="ex-desc">Anleitung</label>
+                <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
+              </div>
               <KategorieWahl value={form.kategorie} onChange={(kategorie) => set({ kategorie })} />
-              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+              {!nurZeit(form) && <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />}
             </div>
           </details>
         </>
@@ -133,7 +143,7 @@ export function ExerciseEditScreen({ id }: { id?: string }) {
                 <label htmlFor="ex-desc">Anleitung</label>
                 <textarea id="ex-desc" className="input" value={form.beschreibung} onChange={(e) => set({ beschreibung: e.target.value })} placeholder="Worauf achtest du?" />
               </div>
-              <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />
+              {!nurZeit(form) && <ParamEditor messart={form.messart} params={form.parameter ?? []} onChange={(parameter) => set({ parameter })} />}
             </div>
           </details>
           {fortschritt}

@@ -166,7 +166,8 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
   };
   const add = (ex: Exercise) => {
     const last = [...sessions].reverse().flatMap((x) => x.eintraege).find((e) => e.exerciseId === ex.id && e.saetze.length > 0);
-    setItems([...unit.items, neuesItem(ex, units, last)]);
+    const item = neuesItem(ex, units, last);
+    setItems([...unit.items, ex.messart === 'routen' ? { ...item, zielMinuten: item.zielMinuten ?? 30 } : item]);
     setAdding(false);
   };
 
@@ -207,6 +208,7 @@ export function UnitEditScreen({ unitId }: { unitId: string }) {
                 </div>
               </div>
               {ex?.messart !== 'routen' && <div className="spread"><span className="label">Sätze</span><Stepper label="Sätze" value={item.saetze} min={1} max={10} onChange={(v) => updateItem(i, { saetze: v })} /></div>}
+              {ex?.messart === 'routen' && <div className="spread"><span className="label">Minuten</span><Stepper label="Minuten" value={item.zielMinuten ?? 30} min={5} max={300} step={5} onChange={(v) => updateItem(i, { zielMinuten: v })} /></div>}
               {(ex?.messart === 'zeit' || ex?.messart === 'gewicht_zeit') && (
                 <div className="spread"><span className="label">Sekunden</span><Stepper label="Sekunden" value={item.zielSekunden ?? 20} min={5} max={600} step={5} onChange={(v) => updateItem(i, { zielSekunden: v })} /></div>
               )}

@@ -4,7 +4,8 @@ import { ExerciseList } from './ExerciseList';
 import { bestwerte } from './UebungsFortschritt';
 import { haeufigeUebungen } from '../logic/plan';
 import { paramsOf } from '../logic/params';
-import { MESSART_NAME, type Exercise, type Messart, type Session } from '../types';
+import { IntensitaetWahl } from './Intensitaet';
+import { MESSART_NAME, type Exercise, type Intensitaet, type Messart, type Session } from '../types';
 import { kategorieTeile, V } from '../variant';
 
 /** Übung auswählen: häufige zuerst, dann alle; fehlt eine, wird sie direkt hier angelegt. */
@@ -41,8 +42,9 @@ function KurzAnlegen({ start, onFertig, onAbbruch }: { start: { name: string; ka
   const [name, setName] = useState(start.name);
   const [kategorie, setKategorie] = useState(start.kategorie);
   const [messart, setMessart] = useState<Messart>('gewicht_wdh');
+  const [intensitaet, setIntensitaet] = useState<Intensitaet>(3);
   const anlegen = async () => {
-    const ex: Exercise = { id: newId(), name: name.trim(), kategorie, intensitaet: 3, messart, beschreibung: '', vordefiniert: false, pausiert: false };
+    const ex: Exercise = { id: newId(), name: name.trim(), kategorie, intensitaet, messart, beschreibung: '', vordefiniert: false, pausiert: false };
     ex.parameter = paramsOf(ex);
     await db.exercises.put(ex);
     onFertig(ex);
@@ -63,6 +65,7 @@ function KurzAnlegen({ start, onFertig, onAbbruch }: { start: { name: string; ka
         <span className="label">Wofür?</span>
         <KategorieKnoepfe value={kategorie} onChange={setKategorie} />
       </div>
+      <IntensitaetWahl value={intensitaet} nachZeit={messart === 'routen'} onChange={setIntensitaet} />
       <button className="btn" disabled={!name.trim() || !kategorie} onClick={anlegen}>Anlegen und hinzufügen</button>
       <button className="btn ghost" onClick={onAbbruch}>Zurück zur Suche</button>
     </div>

@@ -88,8 +88,8 @@ export async function ensureSeed(): Promise<void> {
       } else if (existing.vordefiniert) {
         // Texte aus seed.ts übernehmen; Pausen-Status und eigene Parameter-Auswahl behalten
         await db.exercises.update(e.id, {
-          name: e.name,
-          beschreibung: e.beschreibung,
+          name: existing.textGeaendert ? existing.name : e.name,
+          beschreibung: existing.textGeaendert ? existing.beschreibung : e.beschreibung,
           kategorie: existing.kategorieGeaendert ? existing.kategorie : e.kategorie,
           intensitaet: existing.intensitaetGeaendert ? existing.intensitaet : e.intensitaet,
           messart: e.messart,
