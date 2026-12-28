@@ -3,6 +3,7 @@ import { LOCKED, LOCKED_TESTS } from './index';
 import { LOCKED_EXERCISES } from './exercises';
 import { LOCKED_UNITS, GRUPPEN, gruppenText, gruppenVon, gruppeUmschalten } from './units';
 import { planPunkte, summe } from '../../logic/points';
+import { nurZeit, zielText } from '../../logic/plan';
 import { testWert, besterWert } from '../../logic/tests';
 import { entryScore, formatScore, newPersonalBests } from '../../logic/rules';
 
@@ -106,6 +107,20 @@ describe('Punkte nach Zeit', () => {
     expect(eintragPunkte(eintrag('limit_boulder', undefined, 6), ex('limit_boulder'))).toMatchObject({ wand: 7.5 });
     const board = LOCKED_UNITS.find((u) => u.id === 'l_board')!;
     expect(planPunkte(board.items, [ex('einklettern'), ex('board_session')])).toMatchObject({ finger: 4, zug: 3, core: 3 });
+  });
+});
+
+describe('Freies Yoga', () => {
+  const yoga = { ...LOCKED_EXERCISES.find((e) => e.id === 'yoga_frei')!, vordefiniert: true, pausiert: false };
+  it('zählt nach Zeit für Mobility', () => {
+    const p = planPunkte([{ exerciseId: 'yoga_frei', saetze: 0, zielMinuten: 60 }], [yoga]);
+    expect(p).toMatchObject({ mobility: 7.5, wand: 0 });
+    expect(summe(p)).toBe(7.5);
+  });
+  it('fragt nicht nach Bouldern, Klettern schon', () => {
+    expect(nurZeit(yoga)).toBe(true);
+    expect(nurZeit({ ...yoga, kategorie: 'wand' })).toBe(false);
+    expect(zielText({ exerciseId: 'yoga_frei', saetze: 0 }, yoga)).toBe('nach Zeit');
   });
 });
 

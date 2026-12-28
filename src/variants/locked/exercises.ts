@@ -313,5 +313,6 @@ export const LOCKED_EXERCISES: SeedExercise[] = [
   x('bretzel', 'Bretzel', 'mobility', 'zeit', 2, 'Seitlage, oberes Knie vorn, unteres Bein nach hinten greifen. Hüfte und Brustwirbelsäule zugleich.'),
   x('nacken_mobi', 'Nacken-Mobilisation', 'mobility', 'wdh', 1, 'Kopf langsam neigen, drehen und Kinn einziehen. Gegen Sicherungsnacken.'),
   x('adduktoren_rock', 'Adduktoren-Rock-backs', 'mobility', 'wdh', 1, 'Im Vierfüßler ein Bein seitlich gestreckt, Po nach hinten schieben.'),
-  x('jefferson_light', 'Hamstring-Mobilisation', 'mobility', 'wdh', 1, 'Im Stand mit geradem Rücken nach vorn kippen, Knie leicht beugen und strecken.')
+  x('jefferson_light', 'Hamstring-Mobilisation', 'mobility', 'wdh', 1, 'Im Stand mit geradem Rücken nach vorn kippen, Knie leicht beugen und strecken.'),
+  x('yoga_frei', 'Freies Yoga', 'mobility', 'routen', 2, 'Yoga nach Lust und Laune, allein, im Kurs oder mit Video. Es zählt nur die Zeit.')
 ];

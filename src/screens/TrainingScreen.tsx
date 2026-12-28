@@ -7,7 +7,7 @@ import { IntensitaetBalken } from '../components/Intensitaet';
 import { NumField, Ring, Segmente } from '../components/ui';
 import { beepDone, beepGo, beepRest, beepTick, unlockAudio } from '../components/sound';
 import { exerciseParams, getSetValue, setParams, withSetValue } from '../logic/params';
-import { fingerWarnung, istFingerHart, neuesItem, zielText } from '../logic/plan';
+import { fingerWarnung, istFingerHart, neuesItem, nurZeit, zielText } from '../logic/plan';
 import { berechnePunkte, planPunkte, viertel, stundenPunkte, fmtPunkte, gesamtPunkte, sessionPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_FARBE, PUNKTE_HELL, PUNKTE_ICON, PUNKTE_NAME } from '../logic/points';
 import { ABSCHLUSS } from '../seed';
 import { bildschirmAnlassen, istAndroidApp } from '../native';
@@ -618,7 +618,7 @@ function Trainer({ unit, units, exercises, sessions, settings }: Data & { unit: 
           onAendern={(delta) => update((d) => { const e = d.entries[d.current]; const jetzt = Date.now(); e.minuten = Math.max(0, minutenVon(e, jetzt) + delta); if (e.laeuftSeit) e.laeuftSeit = jetzt; return d; })} />
       )}
 
-      {draft.phase === 'sets' && isRouten && (
+      {draft.phase === 'sets' && isRouten && (!nurZeit(ex) || entry.sets.length > 0) && (
         <GradView entry={entry} ex={ex}
           onAdd={(werte) => update((d) => { d.entries[d.current].sets.push({ done: true, werte }); return d; })}
           onRemoveLast={() => update((d) => { d.entries[d.current].sets.pop(); return d; })} />

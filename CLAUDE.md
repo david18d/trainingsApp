@@ -38,6 +38,7 @@ Die Schwester-App BackUp liegt in `david18d/backup`. Beide haben denselben Urspr
 
 - Ein Satz = 1 Punkt × Faktor der Intensität: 1 → 0,5 · 2 → 0,75 · 3 → 1 · 4 → 1,25 · 5 → 1,5 (`satzpunkte.ts`).
 - Bouldern, Routen und Board zählen nach Zeit: 10 Punkte pro Stunde × Faktor, also höchstens 15. `punkteProStunde` legt beim Board nur die Verteilung auf die Kategorien fest.
+- „Freies Yoga“ zählt genauso nach Zeit (Messart `routen`), nur für Mobility und ohne Boulder-Eingabe (`nurZeit` in `plan.ts`).
 - Beim Klettern (Kategorie `wand`) haben nur Board-Session und Board am Limit Intensität 5, alles andere höchstens 4.
 - Sätze ab 5 min zählen ebenfalls nach Zeit.
 - Zwei Kategorien teilen sich die Punkte je zur Hälfte. Gerundet wird auf Viertelpunkte.

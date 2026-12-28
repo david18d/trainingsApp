@@ -24,10 +24,13 @@ export function fingerWarnung(units: Unit[], sessions: Session[], now: Date = ne
   return { stundenSeitLetzter: stunden, dieseWoche: woche, text };
 }
 
+/** Boulder und Routen kann man nur beim Klettern eintragen, bei Übungen wie Yoga zählt allein die Zeit. */
+export const nurZeit = (ex: Exercise | undefined) => ex?.messart === 'routen' && !!ex.kategorie && !ex.kategorie.split('+').includes('wand');
+
 /** Zieltext für eine Variante, z. B. „4 × 5 Wdh · 10 s halten“ oder „4 × 8 Wdh je Seite“. */
 export function zielText(v: UnitItem, ex: Exercise | undefined): string {
   const seite = v.jeSeite ? ' je Seite' : '';
-  if (ex?.messart === 'routen') return [v.zielMinuten ? `${v.zielMinuten} min` : '', v.zielHinweis ?? (v.zielMinuten ? '' : 'Routen')].filter(Boolean).join(' · ');
+  if (ex?.messart === 'routen') return [v.zielMinuten ? `${v.zielMinuten} min` : '', v.zielHinweis ?? (v.zielMinuten ? '' : nurZeit(ex) ? 'nach Zeit' : 'Routen')].filter(Boolean).join(' · ');
   const h = v.zielHinweis;
   const wdh = h ? (h.includes(' ') ? h : `${h} Wdh`) : `${v.zielWdh ?? 10} Wdh`;
   let inner: string;
