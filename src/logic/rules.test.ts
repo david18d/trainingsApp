@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PainLog, Session, Settings, Unit, WeekStatus } from '../types';
 import { addDays, weekStart } from './dates';
-import { computeStreak, evaluateWeeks, jokerAvailable, longestPainLogRun, nextUnit, pauseReason } from './rules';
+import { computeStreak, datumAmTag, evaluateWeeks, jokerAvailable, longestPainLogRun, nextUnit, pauseReason, sessionDay, wochenNachUmzug } from './rules';
 
 const settings: Settings = {
   id: 'main',
@@ -29,6 +29,35 @@ describe('dates', () => {
     expect(weekStart('2026-12-19')).toBe('2026-12-14'); // Samstag
     expect(weekStart('2026-12-20')).toBe('2026-12-14'); // Sonntag
     expect(weekStart('2026-12-21')).toBe('2026-12-21'); // Montag
+  });
+});
+
+describe('Training verschieben', () => {
+  const um = (iso: string) => ({ ...session('2026-12-28'), datum: new Date(iso).toISOString() });
+  it('landet am gewählten Tag, so nah wie möglich am alten Zeitpunkt', () => {
+    const s = um('2026-12-30T00:09:00');
+    const zurueck = datumAmTag(s.datum, '2026-12-29');
+    expect(zurueck).toBe(new Date('2026-12-29T23:59:00').toISOString());
+    expect(sessionDay({ ...s, datum: datumAmTag(zurueck, '2026-12-30') })).toBe('2026-12-30');
+    expect(datumAmTag(s.datum, '2026-12-30')).toBe(s.datum);
+  });
+  it('Montag auf Sonntag: Vorwoche erreicht nachträglich ihr Ziel', () => {
+    const rest = [session('2026-12-15'), session('2026-12-17')];
+    const s = um('2026-12-21T00:09:00');
+    const neu = { ...s, datum: datumAmTag(s.datum, '2026-12-20') };
+    const joker: WeekStatus = { wocheStart: '2026-12-14', status: 'joker', anzahlSessions: 2 };
+    const basis = { tage: ['2026-12-21', '2026-12-20'], wochenziel: 3 };
+    expect(wochenNachUmzug({ ...basis, vorher: [...rest, s], nachher: [...rest, neu], existing: [joker] }))
+      .toEqual({ put: [{ ...joker, status: 'erreicht', anzahlSessions: 3 }], neuBewerten: [] });
+    // und wieder zurück: Woche wird neu bewertet
+    expect(wochenNachUmzug({ ...basis, vorher: [...rest, neu], nachher: [...rest, s], existing: [{ ...joker, status: 'erreicht', anzahlSessions: 3 }] }))
+      .toEqual({ put: [], neuBewerten: ['2026-12-14'] });
+  });
+  it('innerhalb einer Woche bleibt alles gleich', () => {
+    const s = session('2026-12-16');
+    const erreicht: WeekStatus = { wocheStart: '2026-12-14', status: 'erreicht', anzahlSessions: 1 };
+    expect(wochenNachUmzug({ vorher: [s], nachher: [{ ...s, datum: datumAmTag(s.datum, '2026-12-15') }], tage: ['2026-12-16', '2026-12-15'], existing: [erreicht], wochenziel: 3 }))
+      .toEqual({ put: [], neuBewerten: [] });
   });
 });
 

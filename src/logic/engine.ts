@@ -9,6 +9,7 @@ import { dayKey, daysBetween, weekStart } from './dates';
 import { berechnePunkte, gesamtPunkte, levelInfo, PUNKTE_ARTEN, PUNKTE_ICON, PUNKTE_NAME } from './points';
 import {
   computeStreak,
+  datumAmTag,
   evaluateWeeks,
   formatScore,
   hasPainFreeWeek,
@@ -17,7 +18,8 @@ import {
   pauseReason,
   schmerzarmeWochen,
   sessionDay,
-  sessionsInWeek
+  sessionsInWeek,
+  wochenNachUmzug
 } from './rules';
 
 export interface Celebration {
@@ -139,6 +141,22 @@ export async function saveSession(session: Session): Promise<SaveResult> {
 
   celebrations.push(...(await refresh()));
   return { celebrations, paused };
+}
+
+/** Verschiebt ein gespeichertes Training auf einen anderen Tag; Wochen und Serie ziehen mit. */
+export async function verschiebeTraining(session: Session, tag: string): Promise<Session> {
+  const neu = { ...session, datum: datumAmTag(session.datum, tag) };
+  const settings = await getSettings();
+  await db.transaction('rw', [db.sessions, db.weekStatus], async () => {
+    const [vorher, existing] = await Promise.all([db.sessions.toArray(), db.weekStatus.toArray()]);
+    const nachher = vorher.map((s) => (s.id === neu.id ? neu : s));
+    const { put, neuBewerten } = wochenNachUmzug({ vorher, nachher, tage: [sessionDay(session), tag], existing, wochenziel: settings.wochenziel });
+    await db.sessions.update(neu.id, { datum: neu.datum });
+    await db.weekStatus.bulkPut(put);
+    await db.weekStatus.bulkDelete(neuBewerten);
+  });
+  await refresh();
+  return neu;
 }
 
 /** Speichert ein Testergebnis und feiert neue Bestwerte. */

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
-import { refresh } from '../logic/engine';
+import { refresh, verschiebeTraining } from '../logic/engine';
 import { Icon } from '../components/Icon';
 import { Segmente } from '../components/ui';
 import type { Exercise, Session, Unit, WeekStatus } from '../types';
@@ -92,7 +92,7 @@ function TrainingsVerlauf({ sessions, weeks, units, exercises }: { sessions: Ses
         );
       })}
       {!alle && wochen.length > WOCHEN && <button className="btn ghost" onClick={() => setAlle(true)}>Ältere Wochen zeigen</button>}
-      {offen && <TrainingDetail s={offen} units={units} exercises={exercises} sessions={sessions} onClose={() => setOffen(null)} />}
+      {offen && <TrainingDetail s={offen} units={units} exercises={exercises} sessions={sessions} onVerschoben={setOffen} onClose={() => setOffen(null)} />}
     </>
   );
 }
@@ -147,7 +147,7 @@ function Fortschritt({ sessions, exercises, koerpergewicht }: { sessions: Sessio
 }
 
 /** Gespeichertes Training ansehen, weitertrainieren oder löschen. */
-function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session; units: Unit[]; exercises: Exercise[]; sessions: Session[]; onClose: () => void }) {
+function TrainingDetail({ s, units, exercises, sessions, onVerschoben, onClose }: { s: Session; units: Unit[]; exercises: Exercise[]; sessions: Session[]; onVerschoben: (s: Session) => void; onClose: () => void }) {
   const app = useApp();
   const unit = units.find((u) => u.id === s.unitId);
   const laufend = loadDraft();
@@ -162,6 +162,14 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
     saveDraft(wiederholenDraft(s, unit, units, exercises, sessions));
     oeffnen();
   };
+  const verschieben = async (tag: string) => {
+    // Beim Tippen am Computer kommen auch halbfertige Jahreszahlen an
+    if (tag < '2000' || tag > dayKey() || tag === sessionDay(s)) return;
+    const neu = await verschiebeTraining(s, tag);
+    if (laufend?.sessionId === s.id) saveDraft({ ...laufend, datum: neu.datum });
+    onVerschoben(neu);
+    app.toast(`Training steht jetzt am ${formatShort(tag)}`);
+  };
   // Heute: vermutlich zu früh beendet. Sonst: dasselbe noch einmal.
   const heute = sessionDay(s) === dayKey();
   return (
@@ -169,7 +177,14 @@ function TrainingDetail({ s, units, exercises, sessions, onClose }: { s: Session
       <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="detail-title" onClick={(e) => e.stopPropagation()} style={{ animation: 'none', textAlign: 'left', alignItems: 'stretch', maxHeight: '85dvh', overflowY: 'auto' }}>
         <div>
           <h2 id="detail-title">{unit?.name ?? s.unitName ?? 'Training'}</h2>
-          <p className="muted small">{formatShort(sessionDay(s))} · {formatMinuten(s.dauer)}</p>
+          <div className="row small muted" style={{ gap: 6 }}>
+            <label className="datum-wahl">
+              <Icon name="edit" size={15} />{formatShort(sessionDay(s))}
+              <input type="date" aria-label="Datum ändern" value={sessionDay(s)} max={dayKey()} onChange={(e) => void verschieben(e.target.value)}
+                onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* öffnet sich dann von selbst */ } }} />
+            </label>
+            <span>· {formatMinuten(s.dauer)}</span>
+          </div>
         </div>
         <PunkteChips punkte={sessionPunkte(s, exercises)} />
         <div className="stack small" style={{ gap: 6 }}>

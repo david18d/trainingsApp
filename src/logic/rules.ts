@@ -1,10 +1,40 @@
 // Reine Regel-Logik ohne Datenbank – gut testbar.
 import type { Exercise, Messart, PainLog, Session, SessionEintrag, Settings, Unit, WeekStatus } from '../types';
-import { addDays, dayKey, monthKey, weekStart } from './dates';
+import { addDays, dayKey, monthKey, parseDay, weekStart } from './dates';
 import { V } from '../variant';
 
 export function sessionDay(s: Session): string {
   return dayKey(new Date(s.datum));
+}
+
+/** Zeitpunkt für ein Training, das auf einen anderen Tag verschoben wird: so nah wie möglich am alten (0:09 Uhr → Vortag 23:59). */
+export function datumAmTag(datum: string, tag: string): string {
+  const alt = dayKey(new Date(datum));
+  if (tag === alt) return datum;
+  const d = parseDay(tag);
+  if (tag < alt) d.setHours(23, 59, 0, 0);
+  else d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
+/**
+ * Gespeicherte Wochen nach dem Verschieben eines Trainings anpassen. Nur die alte und die neue Woche ändern sich,
+ * und nur, wenn das Wochenziel dadurch erreicht oder verfehlt wird. `neuBewerten`: Status löschen und neu auswerten.
+ */
+export function wochenNachUmzug(args: { vorher: Session[]; nachher: Session[]; tage: string[]; existing: WeekStatus[]; wochenziel: number }): { put: WeekStatus[]; neuBewerten: string[] } {
+  const put: WeekStatus[] = [];
+  const neuBewerten: string[] = [];
+  for (const w of new Set(args.tage.map(weekStart))) {
+    const status = args.existing.find((x) => x.wocheStart === w);
+    if (!status) continue;
+    const alt = sessionsInWeek(args.vorher, w);
+    const neu = sessionsInWeek(args.nachher, w);
+    if (neu === alt) continue;
+    if (neu >= args.wochenziel) put.push({ ...status, status: 'erreicht', anzahlSessions: neu });
+    else if (alt >= args.wochenziel) neuBewerten.push(w);
+    else put.push({ ...status, anzahlSessions: neu });
+  }
+  return { put, neuBewerten };
 }
 
 /** Monat, dem eine Woche für Joker zugerechnet wird: der Monat ihres Sonntags. */
